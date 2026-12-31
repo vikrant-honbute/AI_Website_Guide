@@ -38,6 +38,7 @@ export class JourneySDK {
         document,
         config.screenContext,
       );
+      this.#cleanups.add(() => this.#screenContextExtractor?.clear());
       const widget = new AssistantWidget(document, config.widget, {
         onOpen: () => this.open(),
         onClose: () => this.close(),

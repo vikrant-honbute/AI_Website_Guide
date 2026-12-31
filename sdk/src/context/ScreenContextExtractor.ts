@@ -5,6 +5,7 @@ import type {
   ScreenContextElement,
   ScreenElementVisibility,
 } from '../types/screenContext';
+import { ElementRegistry } from './ElementRegistry';
 
 const CANDIDATE_SELECTOR = [
   'button',
@@ -75,31 +76,47 @@ interface VisibilityResult {
 export class ScreenContextExtractor {
   readonly #document: Document;
   readonly #limits: ResolvedScreenContextLimits;
-  readonly #elementIds = new WeakMap<Element, string>();
-  #nextElementId = 1;
+  readonly #registry: ElementRegistry;
   #truncated = false;
 
   constructor(document: Document, limits: ResolvedScreenContextLimits) {
     this.#document = document;
     this.#limits = limits;
+    this.#registry = new ElementRegistry(
+      document,
+      (element) =>
+        this.#isApproved(element) && !this.#isSensitiveField(element),
+    );
   }
 
   extract(): ScreenContext {
     this.#truncated = false;
     const pageTitle = this.#readPageTitle();
-    const elements: ScreenContextElement[] = [];
+    const approvedElements: Element[] = [];
 
     for (const element of this.#document.querySelectorAll(CANDIDATE_SELECTOR)) {
       if (!this.#isApproved(element) || this.#isSensitiveField(element)) {
         continue;
       }
 
-      if (elements.length >= this.#limits.maxElements) {
+      if (approvedElements.length >= this.#limits.maxElements) {
         this.#truncated = true;
         break;
       }
 
-      elements.push(this.#createElementContext(element));
+      approvedElements.push(element);
+    }
+
+    this.#registry.reconcile(approvedElements);
+    const elements: ScreenContextElement[] = [];
+
+    for (const element of approvedElements) {
+      const id = this.#registry.getId(element);
+      if (!id) {
+        continue;
+      }
+
+      elements.push(this.#createElementContext(element, id));
     }
 
     return {
@@ -108,6 +125,10 @@ export class ScreenContextExtractor {
       elements,
       truncated: this.#truncated,
     };
+  }
+
+  clear(): void {
+    this.#registry.clear();
   }
 
   #readPageTitle(): string | undefined {
@@ -121,10 +142,10 @@ export class ScreenContextExtractor {
     return this.#readAttribute(metadata, 'content');
   }
 
-  #createElementContext(element: Element): ScreenContextElement {
+  #createElementContext(element: Element, id: string): ScreenContextElement {
     const visibility = this.#getVisibility(element);
     const context: ScreenContextElement = {
-      id: this.#getElementId(element),
+      id,
       role: this.#getRole(element),
       visibility: visibility.visibility,
       inViewport: visibility.inViewport,
@@ -562,17 +583,5 @@ export class ScreenContextExtractor {
     }
 
     return normalized;
-  }
-
-  #getElementId(element: Element): string {
-    const existingId = this.#elementIds.get(element);
-    if (existingId) {
-      return existingId;
-    }
-
-    const id = `e${this.#nextElementId}`;
-    this.#nextElementId += 1;
-    this.#elementIds.set(element, id);
-    return id;
   }
 }

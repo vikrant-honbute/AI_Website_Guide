@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AIJourney } from '../src';
+import { ElementRegistry } from '../src/context/ElementRegistry';
 import type { JourneySDK } from '../src/core/JourneySDK';
 
 const instances: JourneySDK[] = [];
@@ -75,6 +76,7 @@ afterEach(() => {
   instances.length = 0;
   document.head.replaceChildren();
   document.body.replaceChildren();
+  document.body.removeAttribute('data-ai-journey-scope');
   Reflect.deleteProperty(document, 'elementFromPoint');
   vi.restoreAllMocks();
 });
@@ -307,5 +309,110 @@ describe('screen context extraction', () => {
     ).toEqual(['Loan']);
     expect(context.truncated).toBe(true);
     expect(JSON.parse(JSON.stringify(context))).toEqual(context);
+  });
+});
+
+describe('element registry', () => {
+  const isApproved = (element: Element): boolean =>
+    element.ownerDocument === document &&
+    element.isConnected &&
+    element.closest('[data-ai-journey-scope="public"]') !== null &&
+    element.closest(
+      '[data-ai-journey-scope="private"],[data-ai-journey-private],[data-ai-journey-sensitive],[data-ai-journey-exclude]',
+    ) === null;
+
+  it('keeps IDs stable, resolves both directions, and never reuses replaced IDs', () => {
+    document.body.innerHTML = `
+      <main data-ai-journey-scope="public">
+        <button id="host-id">Original</button>
+      </main>`;
+    const original = document.querySelector<HTMLButtonElement>('button');
+    if (!original) {
+      throw new Error('Registry fixture did not mount.');
+    }
+
+    const registry = new ElementRegistry(document, isApproved);
+    const originalId = registry.register(original);
+
+    expect(originalId).toBeDefined();
+    expect(registry.register(original)).toBe(originalId);
+    expect(registry.getId(original)).toBe(originalId);
+    expect(registry.resolve(originalId ?? '')).toBe(original);
+    expect(original.hasAttribute('data-ai-journey-id')).toBe(false);
+
+    const replacement = document.createElement('button');
+    replacement.textContent = 'Replacement';
+    original.replaceWith(replacement);
+    registry.reconcile([replacement]);
+
+    const replacementId = registry.getId(replacement);
+    expect(replacementId).toBeDefined();
+    expect(replacementId).not.toBe(originalId);
+    expect(registry.getId(original)).toBeUndefined();
+    expect(registry.resolve(originalId ?? '')).toBeUndefined();
+
+    registry.unregister(replacementId ?? '');
+    const laterId = registry.register(replacement);
+    expect(laterId).toBeDefined();
+    expect(laterId).not.toBe(originalId);
+    expect(laterId).not.toBe(replacementId);
+  });
+
+  it('rejects private, out-of-scope, disconnected, and newly unauthorized elements', () => {
+    document.body.innerHTML = `
+      <main data-ai-journey-scope="public">
+        <button id="allowed">Allowed</button>
+        <section data-ai-journey-scope="private">
+          <button id="private">Private</button>
+        </section>
+      </main>
+      <button id="outside">Outside</button>`;
+    const allowed = document.querySelector<HTMLButtonElement>('#allowed');
+    const privateElement =
+      document.querySelector<HTMLButtonElement>('#private');
+    const outside = document.querySelector<HTMLButtonElement>('#outside');
+    const publicScope = document.querySelector('main');
+    if (!allowed || !privateElement || !outside || !publicScope) {
+      throw new Error('Registry authorization fixture did not mount.');
+    }
+
+    const registry = new ElementRegistry(document, isApproved);
+    const allowedId = registry.register(allowed);
+
+    expect(registry.register(privateElement)).toBeUndefined();
+    expect(registry.register(outside)).toBeUndefined();
+    const disconnected = document.createElement('button');
+    expect(registry.register(disconnected)).toBeUndefined();
+
+    publicScope.setAttribute('data-ai-journey-scope', 'private');
+    expect(registry.resolve(allowedId ?? '')).toBeUndefined();
+    expect(registry.getId(allowed)).toBeUndefined();
+  });
+
+  it('reconciliation and clear remove retained DOM references', () => {
+    document.body.innerHTML = `
+      <main data-ai-journey-scope="public">
+        <button id="stale">Stale</button>
+        <button id="current">Current</button>
+      </main>`;
+    const stale = document.querySelector<HTMLButtonElement>('#stale');
+    const current = document.querySelector<HTMLButtonElement>('#current');
+    if (!stale || !current) {
+      throw new Error('Registry cleanup fixture did not mount.');
+    }
+
+    const registry = new ElementRegistry(document, isApproved);
+    const staleId = registry.register(stale);
+    const currentId = registry.register(current);
+
+    registry.reconcile([current]);
+    expect(registry.resolve(staleId ?? '')).toBeUndefined();
+    expect(registry.resolve(currentId ?? '')).toBe(current);
+
+    registry.clear();
+    expect(registry.resolve(currentId ?? '')).toBeUndefined();
+    expect(registry.getId(current)).toBeUndefined();
+    const afterClearId = registry.register(current);
+    expect(afterClearId).not.toBe(currentId);
   });
 });
