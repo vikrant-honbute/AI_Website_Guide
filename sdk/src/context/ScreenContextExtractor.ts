@@ -1,0 +1,578 @@
+import type {
+  PermittedScreenAction,
+  ResolvedScreenContextLimits,
+  ScreenContext,
+  ScreenContextElement,
+  ScreenElementVisibility,
+} from '../types/screenContext';
+
+const CANDIDATE_SELECTOR = [
+  'button',
+  'a[href]',
+  'input',
+  'select',
+  'textarea',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'form',
+  'dialog',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="textbox"]',
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role="option"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="heading"]',
+  '[role="form"]',
+  '[role="dialog"]',
+  '[aria-controls]',
+].join(',');
+const PUBLIC_SCOPE_SELECTOR = '[data-ai-journey-scope="public"]';
+const PRIVATE_SELECTOR = [
+  '[data-ai-journey-scope="private"]',
+  '[data-ai-journey-private]',
+  '[data-ai-journey-sensitive]',
+  '[data-ai-journey-exclude]',
+].join(',');
+const SENSITIVE_FIELD_PATTERN =
+  /(?:password|passcode|one[\s_-]*time|otp|pin|cvv|cvc|security[\s_-]*code|pan|aadhaar|aadhar|ssn|social[\s_-]*security|account|card[\s_-]*number|iban|email|e[\s_-]*mail|phone|mobile|address|date[\s_-]*of[\s_-]*birth|\bdob\b|income|salary|balance|amount|tax[\s_-]*id|kyc|passport|personal[\s_-]*name|full[\s_-]*name|\bname\b|credential|secret|token|ifsc|routing)/i;
+const SENSITIVE_INPUT_TYPES = new Set([
+  'hidden',
+  'password',
+  'email',
+  'tel',
+  'url',
+  'number',
+  'date',
+  'datetime-local',
+  'month',
+  'week',
+  'time',
+  'file',
+]);
+const PERMITTED_ACTIONS = new Set<PermittedScreenAction>([
+  'activate',
+  'focus',
+  'select',
+  'toggle',
+]);
+interface ReadTextResult {
+  text?: string;
+  truncated: boolean;
+}
+
+interface VisibilityResult {
+  visibility: ScreenElementVisibility;
+  inViewport: boolean;
+}
+
+export class ScreenContextExtractor {
+  readonly #document: Document;
+  readonly #limits: ResolvedScreenContextLimits;
+  readonly #elementIds = new WeakMap<Element, string>();
+  #nextElementId = 1;
+  #truncated = false;
+
+  constructor(document: Document, limits: ResolvedScreenContextLimits) {
+    this.#document = document;
+    this.#limits = limits;
+  }
+
+  extract(): ScreenContext {
+    this.#truncated = false;
+    const pageTitle = this.#readPageTitle();
+    const elements: ScreenContextElement[] = [];
+
+    for (const element of this.#document.querySelectorAll(CANDIDATE_SELECTOR)) {
+      if (!this.#isApproved(element) || this.#isSensitiveField(element)) {
+        continue;
+      }
+
+      if (elements.length >= this.#limits.maxElements) {
+        this.#truncated = true;
+        break;
+      }
+
+      elements.push(this.#createElementContext(element));
+    }
+
+    return {
+      version: 1,
+      page: pageTitle === undefined ? {} : { title: pageTitle },
+      elements,
+      truncated: this.#truncated,
+    };
+  }
+
+  #readPageTitle(): string | undefined {
+    const metadata = this.#document.querySelector<HTMLMetaElement>(
+      'meta[name="ai-journey-page-title"]',
+    );
+    if (!metadata || !this.#isApprovedMetadata(metadata)) {
+      return undefined;
+    }
+
+    return this.#readAttribute(metadata, 'content');
+  }
+
+  #createElementContext(element: Element): ScreenContextElement {
+    const visibility = this.#getVisibility(element);
+    const context: ScreenContextElement = {
+      id: this.#getElementId(element),
+      role: this.#getRole(element),
+      visibility: visibility.visibility,
+      inViewport: visibility.inViewport,
+      enabled: this.#isEnabled(element),
+      required:
+        element.hasAttribute('required') ||
+        element.getAttribute('aria-required') === 'true',
+      readOnly:
+        element.hasAttribute('readonly') ||
+        element.getAttribute('aria-readonly') === 'true',
+      permittedActions: this.#getPermittedActions(element),
+    };
+
+    const text: ReadTextResult = this.#shouldReadElementText(element)
+      ? this.#readApprovedText(element)
+      : { truncated: false };
+    const label = this.#resolveLabel(element, text.text);
+    if (label !== undefined) {
+      context.label = label;
+    }
+
+    if (
+      this.#isHeading(element) ||
+      element.hasAttribute('data-ai-journey-text')
+    ) {
+      const approvedText = element.hasAttribute('data-ai-journey-text')
+        ? this.#readAttribute(element, 'data-ai-journey-text')
+        : text.text;
+      if (approvedText !== undefined) {
+        context.text = approvedText;
+      }
+    }
+
+    const options = this.#getOptions(element);
+    if (options.length > 0) {
+      context.options = options;
+    }
+
+    return context;
+  }
+
+  #resolveLabel(element: Element, fallbackText?: string): string | undefined {
+    const hostLabel = this.#readAttribute(element, 'data-ai-journey-label');
+    if (hostLabel !== undefined) {
+      return hostLabel;
+    }
+
+    const labelledBy = element.getAttribute('aria-labelledby');
+    if (labelledBy) {
+      const labels = labelledBy
+        .split(/\s+/)
+        .map((id) => this.#document.getElementById(id))
+        .filter(
+          (label): label is HTMLElement =>
+            label !== null &&
+            this.#isApproved(label) &&
+            !this.#isSensitiveField(label),
+        )
+        .map((label) => this.#readApprovedText(label).text)
+        .filter((text): text is string => text !== undefined);
+      const combinedLabel = this.#limitText(labels.join(' '));
+      if (combinedLabel !== undefined) {
+        return combinedLabel;
+      }
+    }
+
+    const ariaLabel = this.#readAttribute(element, 'aria-label');
+    if (ariaLabel !== undefined) {
+      return ariaLabel;
+    }
+
+    const associatedLabels = this.#getAssociatedLabels(element)
+      .filter(
+        (label) =>
+          this.#isApproved(label) && !this.#hasPrivateDescendant(label),
+      )
+      .map((label) => this.#readApprovedText(label).text)
+      .filter((text): text is string => text !== undefined);
+    const associatedLabel = this.#limitText(associatedLabels.join(' '));
+    if (associatedLabel !== undefined) {
+      return associatedLabel;
+    }
+
+    const placeholder = this.#readAttribute(element, 'placeholder');
+    if (placeholder !== undefined) {
+      return placeholder;
+    }
+
+    return fallbackText;
+  }
+
+  #getAssociatedLabels(element: Element): HTMLLabelElement[] {
+    if (!('labels' in element)) {
+      return [];
+    }
+
+    const labels = (
+      element as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    ).labels;
+    return labels ? Array.from(labels) : [];
+  }
+
+  #getOptions(element: Element): string[] {
+    const optionElements = this.#getOptionElements(element);
+    const options: string[] = [];
+
+    for (const option of optionElements) {
+      if (!this.#isApproved(option) || this.#isSensitiveField(option)) {
+        continue;
+      }
+
+      if (options.length >= this.#limits.maxOptionsPerElement) {
+        this.#truncated = true;
+        break;
+      }
+
+      const text = this.#readApprovedText(option).text;
+      if (text !== undefined) {
+        options.push(text);
+      }
+    }
+
+    return options;
+  }
+
+  #getOptionElements(element: Element): Element[] {
+    if (element.localName === 'select') {
+      return Array.from((element as HTMLSelectElement).options);
+    }
+
+    const controlledIds = element.getAttribute('aria-controls');
+    if (!controlledIds) {
+      if (element.getAttribute('role') === 'listbox') {
+        return Array.from(element.querySelectorAll('[role="option"]'));
+      }
+      return [];
+    }
+
+    const options: Element[] = [];
+    for (const id of controlledIds.split(/\s+/)) {
+      const controlled = this.#document.getElementById(id);
+      if (!controlled || !this.#isApproved(controlled)) {
+        continue;
+      }
+
+      if (controlled.getAttribute('role') === 'option') {
+        options.push(controlled);
+      } else {
+        options.push(
+          ...Array.from(controlled.querySelectorAll('[role="option"]')),
+        );
+      }
+    }
+
+    return options;
+  }
+
+  #getVisibility(element: Element): VisibilityResult {
+    if (!element.isConnected || element.hasAttribute('hidden')) {
+      return { visibility: 'hidden', inViewport: false };
+    }
+
+    for (
+      let ancestor: Element | null = element;
+      ancestor;
+      ancestor = ancestor.parentElement
+    ) {
+      if (ancestor.hasAttribute('hidden')) {
+        return { visibility: 'hidden', inViewport: false };
+      }
+
+      const style = this.#document.defaultView?.getComputedStyle(ancestor);
+      if (
+        style?.display === 'none' ||
+        style?.visibility === 'hidden' ||
+        style?.visibility === 'collapse' ||
+        (style?.opacity !== '' && Number(style?.opacity) === 0)
+      ) {
+        return { visibility: 'hidden', inViewport: false };
+      }
+    }
+
+    if (
+      typeof element.checkVisibility === 'function' &&
+      !element.checkVisibility()
+    ) {
+      return { visibility: 'hidden', inViewport: false };
+    }
+
+    const rect = element.getBoundingClientRect();
+    if (
+      element.getClientRects().length === 0 ||
+      rect.width <= 0 ||
+      rect.height <= 0
+    ) {
+      return { visibility: 'hidden', inViewport: false };
+    }
+
+    const view = this.#document.defaultView;
+    const viewportWidth =
+      view?.innerWidth ?? this.#document.documentElement.clientWidth;
+    const viewportHeight =
+      view?.innerHeight ?? this.#document.documentElement.clientHeight;
+    const left = Math.max(rect.left, 0);
+    const top = Math.max(rect.top, 0);
+    const right = Math.min(rect.right, viewportWidth);
+    const bottom = Math.min(rect.bottom, viewportHeight);
+    const inViewport = right > left && bottom > top;
+
+    if (!inViewport) {
+      return { visibility: 'offscreen', inViewport };
+    }
+
+    const hit = this.#document.elementFromPoint?.(
+      left + (right - left) / 2,
+      top + (bottom - top) / 2,
+    );
+    if (hit && hit !== element && !element.contains(hit)) {
+      return { visibility: 'obstructed', inViewport };
+    }
+
+    return { visibility: 'visible', inViewport };
+  }
+
+  #isEnabled(element: Element): boolean {
+    return (
+      element.getAttribute('aria-disabled') !== 'true' &&
+      !element.matches(':disabled')
+    );
+  }
+
+  #getRole(element: Element): string {
+    const explicitRole = element.getAttribute('role')?.trim();
+    if (explicitRole) {
+      return explicitRole;
+    }
+
+    switch (element.localName) {
+      case 'a':
+        return 'link';
+      case 'button':
+        return 'button';
+      case 'form':
+        return 'form';
+      case 'dialog':
+        return 'dialog';
+      case 'select':
+        return (element as HTMLSelectElement).multiple ? 'listbox' : 'combobox';
+      case 'textarea':
+        return 'textbox';
+      case 'input':
+        return this.#getInputRole(element as HTMLInputElement);
+      default:
+        return /^h[1-6]$/.test(element.localName) ? 'heading' : 'generic';
+    }
+  }
+
+  #getInputRole(element: HTMLInputElement): string {
+    switch (element.type.toLowerCase()) {
+      case 'checkbox':
+        return 'checkbox';
+      case 'radio':
+        return 'radio';
+      case 'button':
+      case 'submit':
+      case 'reset':
+        return 'button';
+      case 'range':
+        return 'slider';
+      default:
+        return 'textbox';
+    }
+  }
+
+  #getPermittedActions(element: Element): PermittedScreenAction[] {
+    const declaredActions = element.getAttribute('data-ai-journey-actions');
+    if (!declaredActions) {
+      return [];
+    }
+
+    return declaredActions
+      .split(/\s+/)
+      .filter((action): action is PermittedScreenAction =>
+        PERMITTED_ACTIONS.has(action as PermittedScreenAction),
+      );
+  }
+
+  #isSensitiveField(element: Element): boolean {
+    if (element.hasAttribute('data-ai-journey-sensitive')) {
+      return true;
+    }
+
+    const isFormControl =
+      ['input', 'select', 'textarea'].includes(element.localName) ||
+      ['textbox', 'combobox', 'listbox', 'checkbox', 'radio'].includes(
+        element.getAttribute('role') ?? '',
+      );
+    if (!isFormControl) {
+      return false;
+    }
+
+    const type =
+      element.localName === 'input'
+        ? (element as HTMLInputElement).type.toLowerCase()
+        : '';
+    if (SENSITIVE_INPUT_TYPES.has(type)) {
+      return true;
+    }
+
+    const associatedLabels = this.#getAssociatedLabels(element)
+      .filter((label) => this.#isApproved(label))
+      .map((label) => this.#readApprovedText(label, false).text ?? '');
+    const metadata = [
+      element.getAttribute('name'),
+      element.getAttribute('id'),
+      element.getAttribute('autocomplete'),
+      element.getAttribute('aria-label'),
+      element.getAttribute('data-ai-journey-label'),
+      element.getAttribute('placeholder'),
+      ...associatedLabels,
+    ]
+      .filter((value): value is string => value !== null)
+      .map((value) => value.replace(/([a-z])([A-Z])/g, '$1 $2'))
+      .join(' ');
+
+    return SENSITIVE_FIELD_PATTERN.test(metadata);
+  }
+
+  #isHeading(element: Element): boolean {
+    return (
+      /^h[1-6]$/.test(element.localName) ||
+      element.getAttribute('role') === 'heading'
+    );
+  }
+
+  #shouldReadElementText(element: Element): boolean {
+    return (
+      !['input', 'select', 'textarea', 'form', 'dialog'].includes(
+        element.localName,
+      ) && element.getAttribute('role') !== 'listbox'
+    );
+  }
+
+  #isApproved(element: Element): boolean {
+    return (
+      this.#isApprovedMetadata(element) &&
+      element.closest(PUBLIC_SCOPE_SELECTOR) !== null
+    );
+  }
+
+  #isApprovedMetadata(element: Element): boolean {
+    return element.closest(PRIVATE_SELECTOR) === null;
+  }
+
+  #hasPrivateDescendant(element: Element): boolean {
+    return element.querySelector(PRIVATE_SELECTOR) !== null;
+  }
+
+  #readAttribute(element: Element, name: string): string | undefined {
+    const value = element.getAttribute(name);
+    if (value === null) {
+      return undefined;
+    }
+
+    return this.#limitText(value);
+  }
+
+  #readApprovedText(element: Element, trackTruncation = true): ReadTextResult {
+    const treeWalker = this.#document.createTreeWalker(element, 4);
+    let collected = '';
+    let wasTruncated = false;
+    let node = treeWalker.nextNode();
+
+    while (node) {
+      const parent = node.parentElement;
+      if (parent && !this.#shouldSkipText(parent, element)) {
+        const remaining = this.#limits.maxTextLength + 1 - collected.length;
+        const value = node.nodeValue ?? '';
+        if (value.length > remaining) {
+          wasTruncated = true;
+        }
+        collected += value.slice(0, Math.max(remaining, 0));
+        if (wasTruncated || collected.length > this.#limits.maxTextLength) {
+          wasTruncated = true;
+          break;
+        }
+      }
+      node = treeWalker.nextNode();
+    }
+
+    const text = collected.replace(/\s+/g, ' ').trim();
+    if (text.length > this.#limits.maxTextLength) {
+      wasTruncated = true;
+    }
+    if (wasTruncated && trackTruncation) {
+      this.#truncated = true;
+    }
+
+    const limited = text.slice(0, this.#limits.maxTextLength).trim();
+    return {
+      ...(limited.length > 0 ? { text: limited } : {}),
+      truncated: wasTruncated,
+    };
+  }
+
+  #shouldSkipText(parent: Element, root: Element): boolean {
+    if (
+      parent.closest(PRIVATE_SELECTOR) !== null ||
+      parent.closest('[aria-hidden="true"],[hidden]') !== null ||
+      parent.closest('script,style,noscript,template,svg') !== null
+    ) {
+      return true;
+    }
+
+    if (parent !== root && this.#isSensitiveField(parent)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  #limitText(value: string): string | undefined {
+    const sanitized = Array.from(value, (character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127 ? ' ' : character;
+    }).join('');
+    const normalized = sanitized.replace(/\s+/g, ' ').trim();
+    if (normalized.length === 0) {
+      return undefined;
+    }
+
+    if (normalized.length > this.#limits.maxTextLength) {
+      this.#truncated = true;
+      return normalized.slice(0, this.#limits.maxTextLength).trim();
+    }
+
+    return normalized;
+  }
+
+  #getElementId(element: Element): string {
+    const existingId = this.#elementIds.get(element);
+    if (existingId) {
+      return existingId;
+    }
+
+    const id = `e${this.#nextElementId}`;
+    this.#nextElementId += 1;
+    this.#elementIds.set(element, id);
+    return id;
+  }
+}

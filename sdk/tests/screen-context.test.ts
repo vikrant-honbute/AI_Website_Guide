@@ -1,0 +1,311 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AIJourney } from '../src';
+import type { JourneySDK } from '../src/core/JourneySDK';
+
+const instances: JourneySDK[] = [];
+const CANDIDATE_SELECTOR = [
+  'button',
+  'a[href]',
+  'input',
+  'select',
+  'textarea',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'form',
+  'dialog',
+  '[role]',
+  '[aria-controls]',
+].join(',');
+
+function initialize(screenContext?: {
+  maxElements?: number;
+  maxTextLength?: number;
+  maxOptionsPerElement?: number;
+}): JourneySDK {
+  const instance = AIJourney.init({
+    clientId: 'screen-context-tests',
+    ...(screenContext ? { screenContext } : {}),
+  });
+  instances.push(instance);
+  return instance;
+}
+
+function setLayout(
+  element: Element,
+  left = 20,
+  top = 20,
+  width = 100,
+  height = 30,
+): void {
+  const rect: DOMRect = {
+    x: left,
+    y: top,
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    toJSON: () => ({}),
+  };
+  const rectList: DOMRectList = {
+    0: rect,
+    length: 1,
+    item: (index: number) => (index === 0 ? rect : null),
+    [Symbol.iterator]: () => [rect][Symbol.iterator](),
+  };
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(rect);
+  vi.spyOn(element, 'getClientRects').mockReturnValue(rectList);
+}
+
+function setLayoutForCandidates(): void {
+  for (const element of document.querySelectorAll(CANDIDATE_SELECTOR)) {
+    setLayout(element);
+  }
+}
+
+afterEach(() => {
+  for (const instance of instances) {
+    instance.destroy();
+  }
+  instances.length = 0;
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+  Reflect.deleteProperty(document, 'elementFromPoint');
+  vi.restoreAllMocks();
+});
+
+describe('screen context extraction', () => {
+  it('resolves approved labels, roles, options, metadata, and opaque stable IDs', () => {
+    document.head.innerHTML =
+      '<meta name="ai-journey-page-title" content="Compare product options">';
+    document.body.innerHTML = `
+      <main data-ai-journey-scope="public">
+        <h1>Compare options</h1>
+        <form aria-label="Product comparison">
+        <a href="#compare">Product information</a>
+          <label for="product-type">Product type</label>
+          <select id="product-type" name="product-type" required>
+            <option value="INTERNAL_LOAN_CODE">Loan</option>
+            <option value="INTERNAL_ACCOUNT_CODE">Account</option>
+          </select>
+          <button data-ai-journey-actions="activate unknown">Compare options</button>
+          <span id="compare-help">Read the available choices</span>
+          <button aria-labelledby="compare-help"></button>
+          <input id="filter" name="product-filter" value="FORM_VALUE_MARKER">
+          <label for="filter">Product filter</label>
+          <input id="alerts" name="alerts" type="checkbox">
+          <label for="alerts">Optional alerts</label>
+          <input id="monthly" name="repayment-choice" type="radio">
+          <label for="monthly">Monthly repayment</label>
+          <textarea name="product-note" placeholder="Optional note" readonly></textarea>
+          <div role="combobox" aria-label="Journey type" aria-controls="journey-list"></div>
+          <ul id="journey-list" role="listbox">
+            <li role="option">Guided journey</li>
+            <li role="option">Self service</li>
+          </ul>
+          <dialog open aria-label="Product details"></dialog>
+        </form>
+      </main>`;
+    setLayoutForCandidates();
+    const assistant = initialize();
+
+    const first = assistant.getScreenContext();
+    const second = assistant.getScreenContext();
+    const select = first.elements.find(
+      (element) => element.role === 'combobox',
+    );
+    const action = first.elements.find(
+      (element) =>
+        element.role === 'button' && element.label === 'Compare options',
+    );
+    const ariaCombo = first.elements.find(
+      (element) => element.label === 'Journey type',
+    );
+    const checkbox = first.elements.find(
+      (element) => element.label === 'Optional alerts',
+    );
+    const radio = first.elements.find(
+      (element) => element.label === 'Monthly repayment',
+    );
+
+    expect(first.page.title).toBe('Compare product options');
+    expect(
+      first.elements.find((element) => element.role === 'heading')?.text,
+    ).toBe('Compare options');
+    expect(select?.label).toBe('Product type');
+    expect(select?.options).toEqual(['Loan', 'Account']);
+    expect(select?.required).toBe(true);
+    expect(select?.id).not.toBe('product-type');
+    expect(action?.permittedActions).toEqual(['activate']);
+    expect(
+      first.elements.find(
+        (element) => element.label === 'Read the available choices',
+      ),
+    ).toBeDefined();
+    expect(checkbox?.role).toBe('checkbox');
+    expect(radio?.role).toBe('radio');
+    expect(
+      first.elements.find((element) => element.role === 'form')?.label,
+    ).toBe('Product comparison');
+    expect(
+      first.elements.find((element) => element.role === 'link')?.label,
+    ).toBe('Product information');
+    expect(
+      first.elements.find((element) => element.label === 'Optional note'),
+    ).toMatchObject({ readOnly: true });
+    expect(ariaCombo?.options).toEqual(['Guided journey', 'Self service']);
+    expect(
+      first.elements.find((element) => element.role === 'dialog')?.label,
+    ).toBe('Product details');
+    expect(second.elements.map((element) => element.id)).toEqual(
+      first.elements.map((element) => element.id),
+    );
+    expect(JSON.stringify(first)).not.toContain('INTERNAL_LOAN_CODE');
+    expect(JSON.stringify(first)).not.toContain('FORM_VALUE_MARKER');
+
+    const actionElement = document.querySelector('button');
+    const oldId = action?.id;
+    actionElement?.replaceWith(actionElement.cloneNode(true));
+    const replaced = assistant
+      .getScreenContext()
+      .elements.find(
+        (element) =>
+          element.role === 'button' && element.label === 'Compare options',
+      );
+    expect(replaced?.id).not.toBe(oldId);
+  });
+
+  it('reports hidden, off-screen, obstructed, and disabled elements', () => {
+    document.body.innerHTML = `
+      <main data-ai-journey-scope="public">
+        <button id="hidden" aria-label="Hidden target" hidden>Hidden target</button>
+        <button id="offscreen">Offscreen target</button>
+        <button id="obstructed">Covered target</button>
+        <button id="disabled" disabled>Disabled target</button>
+      </main>
+      <div id="overlay"></div>`;
+    const hidden = document.querySelector('#hidden');
+    const offscreen = document.querySelector('#offscreen');
+    const obstructed = document.querySelector('#obstructed');
+    const disabled = document.querySelector('#disabled');
+    const overlay = document.querySelector('#overlay');
+    if (!hidden || !offscreen || !obstructed || !disabled || !overlay) {
+      throw new Error('Visibility fixture did not mount.');
+    }
+
+    setLayout(hidden);
+    setLayout(offscreen, 1200, 20);
+    setLayout(obstructed, 80, 20);
+    setLayout(disabled);
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (x: number) => (x >= 100 ? overlay : null),
+    });
+    const context = initialize().getScreenContext();
+
+    expect(
+      context.elements.find((element) => element.label === 'Hidden target')
+        ?.visibility,
+    ).toBe('hidden');
+    expect(
+      context.elements.find((element) => element.label === 'Offscreen target'),
+    ).toMatchObject({ visibility: 'offscreen', inViewport: false });
+    expect(
+      context.elements.find((element) => element.label === 'Covered target')
+        ?.visibility,
+    ).toBe('obstructed');
+    expect(
+      context.elements.find((element) => element.label === 'Disabled target'),
+    ).toMatchObject({ visibility: 'visible', enabled: false });
+  });
+
+  it('excludes private and sensitive content, SDK UI, and current form values', () => {
+    document.title = 'URL_PRIVATE_PAGE_TITLE_MARKER';
+    document.body.setAttribute('data-ai-journey-scope', 'public');
+    document.body.innerHTML += `
+      <main>
+        <button>Approved action</button>
+        <section data-ai-journey-scope="private">
+          <h2>PRIVATE_SCOPE_MARKER</h2>
+          <button>Private action</button>
+        </section>
+        <section data-ai-journey-private>
+          <h2>PRIVATE_ATTRIBUTE_MARKER</h2>
+        </section>
+        <section data-ai-journey-exclude>
+          <button>DEVELOPER_PANEL_MARKER</button>
+        </section>
+        <label for="email">Email address</label>
+        <input id="email" name="contact-email" type="email" value="EMAIL_VALUE_MARKER">
+        <label for="account">Account number</label>
+        <input id="account" name="accountNumber" value="ACCOUNT_VALUE_MARKER">
+        <label for="filter">Product filter</label>
+        <input id="filter" name="product-filter" value="CURRENT_VALUE_MARKER">
+      </main>`;
+    setLayoutForCandidates();
+    const assistant = initialize();
+    const bodyBefore = document.body.innerHTML;
+    const context = assistant.getScreenContext();
+    const serialized = JSON.stringify(context);
+
+    expect(serialized).not.toContain('PRIVATE_SCOPE_MARKER');
+    expect(serialized).not.toContain('PRIVATE_ATTRIBUTE_MARKER');
+    expect(serialized).not.toContain('DEVELOPER_PANEL_MARKER');
+    expect(serialized).not.toContain('EMAIL_VALUE_MARKER');
+    expect(serialized).not.toContain('ACCOUNT_VALUE_MARKER');
+    expect(serialized).not.toContain('CURRENT_VALUE_MARKER');
+    expect(serialized).not.toContain('URL_PRIVATE_PAGE_TITLE_MARKER');
+    expect(
+      context.elements.some((element) => element.label === 'Email address'),
+    ).toBe(false);
+    expect(
+      context.elements.some((element) => element.label === 'Account number'),
+    ).toBe(false);
+    expect(
+      document
+        .querySelector('[data-ai-journey-host]')
+        ?.getAttribute('data-ai-journey-exclude'),
+    ).toBe('');
+    expect(document.body.innerHTML).toBe(bodyBefore);
+
+    assistant.destroy();
+    expect(() => assistant.getScreenContext()).toThrow(
+      'Cannot extract screen context from a destroyed AIJourney SDK instance.',
+    );
+  });
+
+  it('marks snapshots truncated at configured text and option limits', () => {
+    document.head.innerHTML =
+      '<meta name="ai-journey-page-title" content="Long page title">';
+    document.body.innerHTML = `
+      <main data-ai-journey-scope="public">
+        <h1>Long heading text</h1>
+        <select aria-label="Product type">
+          <option>Loan</option>
+          <option>Account</option>
+        </select>
+        <button>Additional</button>
+      </main>`;
+    setLayoutForCandidates();
+    const context = initialize({
+      maxElements: 2,
+      maxTextLength: 5,
+      maxOptionsPerElement: 1,
+    }).getScreenContext();
+
+    expect(context.page.title).toBe('Long');
+    expect(
+      context.elements.find((element) => element.label === 'Long')?.text,
+    ).toBe('Long');
+    expect(
+      context.elements.find((element) => element.role === 'combobox')?.options,
+    ).toEqual(['Loan']);
+    expect(context.truncated).toBe(true);
+    expect(JSON.parse(JSON.stringify(context))).toEqual(context);
+  });
+});

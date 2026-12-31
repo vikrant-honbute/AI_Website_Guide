@@ -50,6 +50,34 @@ describe('AIJourney initialization', () => {
     expect(AIJourney.init({ clientId: 'fintech_001' })).toBe(active);
   });
 
+  it('treats a different widget configuration as a conflict', () => {
+    const active = initialize({ clientId: 'fintech_001' });
+
+    expect(() =>
+      AIJourney.init({
+        clientId: 'fintech_001',
+        widget: { position: 'bottom-left' },
+      }),
+    ).toThrow(
+      'AIJourney is already initialized with a different configuration.',
+    );
+    expect(AIJourney.init({ clientId: 'fintech_001' })).toBe(active);
+  });
+
+  it('treats different screen context limits as a configuration conflict', () => {
+    const active = initialize({ clientId: 'fintech_001' });
+
+    expect(() =>
+      AIJourney.init({
+        clientId: 'fintech_001',
+        screenContext: { maxElements: 10 },
+      }),
+    ).toThrow(
+      'AIJourney is already initialized with a different configuration.',
+    );
+    expect(AIJourney.init({ clientId: 'fintech_001' })).toBe(active);
+  });
+
   it('allows a new instance after destroy without letting an old instance affect it', () => {
     const oldInstance = initialize({ clientId: 'fintech_001' });
     oldInstance.destroy();

@@ -9,7 +9,12 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'node',
+    environment: 'jsdom',
+    environmentOptions: {
+      jsdom: {
+        pretendToBeVisual: true,
+      },
+    },
     include: ['tests/**/*.test.ts'],
   },
 });

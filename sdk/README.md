@@ -11,6 +11,13 @@ const assistant = AIJourney.init({
   clientId: 'fintech_001',
   locale: 'en-IN',
   debug: false,
+  widget: {
+    position: 'bottom-right',
+    primaryColor: '#2563EB',
+    userWaveColor: '#10B981',
+    aiWaveColor: '#3B82F6',
+    theme: 'light',
+  },
 });
 
 assistant.open();
@@ -21,7 +28,39 @@ assistant.destroy();
 
 `clientId` is required and must be a non-empty string. `locale` defaults to `en-IN` and `debug` defaults to `false`. The resolved configuration is copied and frozen. Repeating initialization with the same resolved configuration returns the active instance; conflicting configuration throws. Call `destroy()` before initializing a different configuration.
 
-The lifecycle states are `ready`, `open`, `closed`, and `destroyed`. An instance can be reopened after `close()`, but not after `destroy()`. `stop()` is currently idle because activity modules are not implemented yet.
+The optional widget config supports `bottom-right` or `bottom-left`, a light or dark theme, and hexadecimal brand colors. Importing the package does not touch the DOM; `init()` mounts a small launcher in an isolated Shadow DOM. It does not activate voice capture.
+
+The lifecycle states are `ready`, `open`, `closed`, and `destroyed`. An instance can be reopened after `close()`, but not after `destroy()`. `stop()` resets the interaction state to idle. The current SDK does not capture audio or play speech.
+
+Voice integrations can update the widget without depending on its implementation:
+
+```ts
+assistant.setInteractionState('speaking');
+assistant.setWaveformAmplitudes(normalizedAmplitudes);
+assistant.setMicrophoneMuted(true);
+
+const unsubscribeMute = assistant.onMicrophoneMuteChange((muted) => {
+  // Connect this signal to a future voice engine.
+});
+assistant.onInteractionStateChange((state) => {
+  // Observe visual interaction state separately from SDK lifecycle.
+});
+assistant.onLifecycleStateChange((state) => {
+  // Observe ready/open/closed/destroyed.
+});
+```
+
+The interaction state (`idle`, `connecting`, `listening`, `processing`, `speaking`, `disconnected`, or `error`) is separate from the SDK lifecycle. Waveform amplitudes accept one or more finite values between 0 and 1 and are resampled to 20 bars. These APIs update UI state only; this SDK version does not capture microphone audio or play speech.
+
+## Approved screen context
+
+`assistant.getScreenContext()` extracts a fresh, local snapshot on demand. Mark host-owned public content with `data-ai-journey-scope="public"`; mark private subtrees with `data-ai-journey-scope="private"` or `data-ai-journey-private`, which always overrides public scope. Use `data-ai-journey-exclude` for SDK and developer UI. Only explicit `data-ai-journey-actions` values (`activate`, `focus`, `select`, `toggle`) are reported as permitted-action metadata; they are never executed.
+
+The extractor does not read form values, URLs, raw HTML, storage, or transmit data. Host-provided labels and page title metadata use `data-ai-journey-label` and `<meta name="ai-journey-page-title" content="...">`. Sensitive controls are excluded. Limits default to 100 elements, 200 characters per text item, and 25 options per control; configure them with `screenContext: { maxElements, maxTextLength, maxOptionsPerElement }`. The returned `truncated` flag reports when a limit clipped the snapshot.
+
+```ts
+const context = assistant.getScreenContext();
+```
 
 For a browser script, load `dist/ai-journey-sdk.iife.js` and call:
 
@@ -44,6 +83,8 @@ npm run build
 ```
 
 `npm run build` creates an ES module, a standalone IIFE bundle, and TypeScript declarations in `dist/`.
+
+Run the standalone local demo with `npm run demo`, then open `http://127.0.0.1:5173/demo/`. Its developer controls and mock amplitude generator are not part of the production SDK bundle. The page clearly labels all voice states as simulated; it does not request microphone permission, capture audio, or contact a service.
 
 ## Package outputs
 

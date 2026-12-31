@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Local, simulated demo for the AI Journey Assistant Web SDK."
+    />
+    <meta name="ai-journey-page-title" content="Compare product options" />
+    <title>AI Journey Assistant · SDK Demo</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="wordmark" href="#" aria-label="Fintech Journey Lab home">
+          <span class="wordmark-mark" aria-hidden="true">F</span>
+          <span>Fintech Journey Lab</span>
+        </a>
+        <span class="environment-pill"><span></span> Local demo</span>
+      </header>
+
+      <main>
+        <section class="intro">
+          <p class="eyebrow">PRODUCT DISCOVERY</p>
+          <h1>Make a confident<br />next move.</h1>
+          <p class="intro-copy">
+            Compare product information in one calm, clear place. Your
+            institution supplies the terms and details.
+          </p>
+        </section>
+
+        <section
+          class="comparison-card"
+          aria-labelledby="compare-title"
+          data-ai-journey-scope="public"
+        >
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">YOUR JOURNEY</p>
+              <h2 id="compare-title">Compare options</h2>
+            </div>
+            <span class="step-indicator">01 <span>/ 02</span></span>
+          </div>
+
+          <label for="product-type">Product type</label>
+          <div class="select-wrap">
+            <select id="product-type" name="product-type">
+              <option value="LOAN">Loan</option>
+              <option value="ACCOUNT">Account</option>
+              <option value="CARD">Card</option>
+            </select>
+            <span aria-hidden="true">⌄</span>
+          </div>
+
+          <button id="compare-button" class="primary-button" type="button">
+            Compare options
+            <span aria-hidden="true">→</span>
+          </button>
+          <p id="compare-result" class="compare-result" aria-live="polite">
+            Choose a product type to begin.
+          </p>
+
+          <div class="detail-preview" aria-label="Example comparison details">
+            <div>
+              <span class="detail-icon" aria-hidden="true">↗</span>
+              <span
+                ><strong>Published terms</strong
+                ><small>Provided by your institution</small></span
+              >
+            </div>
+            <div>
+              <span class="detail-icon detail-icon-soft" aria-hidden="true"
+                >✓</span
+              >
+              <span
+                ><strong>Clear conditions</strong
+                ><small>Review details before you decide</small></span
+              >
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="demo-panel"
+          aria-labelledby="demo-title"
+          data-ai-journey-exclude
+        >
+          <div class="demo-panel-heading">
+            <div>
+              <p class="eyebrow">DEVELOPMENT TOOLING</p>
+              <h2 id="demo-title">Assistant controls</h2>
+            </div>
+            <span class="simulated-badge">SIMULATED ONLY</span>
+          </div>
+          <p class="demo-disclaimer">
+            Voice states and waveform are simulated. This demo does not request
+            microphone permission, capture audio, or contact a service.
+          </p>
+
+          <div class="control-group">
+            <h3>Screen context</h3>
+            <div class="screen-context-panel">
+              <button type="button" id="extract-screen-context">
+                Extract Screen Context
+              </button>
+              <pre
+                id="screen-context-output"
+                aria-live="polite"
+                aria-label="Sanitized screen context"
+              >
+Press the button to inspect approved page context.</pre>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Widget</h3>
+            <div class="control-grid">
+              <button type="button" data-action="open">Open widget</button>
+              <button type="button" data-action="close">Close widget</button>
+              <button type="button" data-action="stop">Stop</button>
+              <button type="button" data-action="destroy">Destroy</button>
+              <button type="button" data-action="reinitialize">
+                Reinitialize
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Simulated assistant state</h3>
+            <div class="control-grid control-grid-states">
+              <button type="button" data-state="idle">Idle</button>
+              <button type="button" data-state="listening">
+                User speaking
+              </button>
+              <button type="button" data-state="speaking">AI speaking</button>
+              <button type="button" data-state="processing">Processing</button>
+              <button type="button" data-state="connecting">Connecting</button>
+              <button type="button" data-state="disconnected">
+                Disconnected
+              </button>
+              <button type="button" data-state="error">Error</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Microphone UI</h3>
+            <div class="control-grid">
+              <button type="button" data-action="mute">Mute</button>
+              <button type="button" data-action="unmute">Unmute</button>
+            </div>
+          </div>
+
+          <div class="demo-status" aria-live="polite">
+            <span>Instance <strong id="instance-state">Ready</strong></span>
+            <span>Assistant <strong id="interaction-state">Idle</strong></span>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>AI Journey Assistant · Local SDK preview</span>
+        <span>No real offers or financial terms are shown.</span>
+      </footer>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -2,6 +2,14 @@ import { resolveConfig } from './core/ConfigManager';
 import { JourneySDK } from './core/JourneySDK';
 import type { AIJourneyConfig } from './types/config';
 
+export type {
+  PermittedScreenAction,
+  ScreenContext,
+  ScreenContextElement,
+  ScreenContextLimits,
+  ScreenElementVisibility,
+} from './types/screenContext';
+
 export const version = '1.0.0';
 
 let activeInstance: JourneySDK | undefined;
@@ -40,6 +48,15 @@ function configsAreEqual(
   return (
     first.clientId === second.clientId &&
     first.locale === second.locale &&
-    first.debug === second.debug
+    first.debug === second.debug &&
+    first.widget.position === second.widget.position &&
+    first.widget.primaryColor === second.widget.primaryColor &&
+    first.widget.userWaveColor === second.widget.userWaveColor &&
+    first.widget.aiWaveColor === second.widget.aiWaveColor &&
+    first.widget.theme === second.widget.theme &&
+    first.screenContext.maxElements === second.screenContext.maxElements &&
+    first.screenContext.maxTextLength === second.screenContext.maxTextLength &&
+    first.screenContext.maxOptionsPerElement ===
+      second.screenContext.maxOptionsPerElement
   );
 }

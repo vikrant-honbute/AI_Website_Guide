@@ -65,6 +65,27 @@ describe('SDK lifecycle', () => {
     createInstance(false);
     expect(logger).not.toHaveBeenCalled();
   });
+
+  it('notifies interaction and microphone subscribers and cleans them up', () => {
+    const instance = createInstance();
+    const interactions: string[] = [];
+    const microphone: boolean[] = [];
+    const lifecycle: string[] = [];
+    instance.onInteractionStateChange((state) => interactions.push(state));
+    instance.onMicrophoneMuteChange((muted) => microphone.push(muted));
+    instance.onLifecycleStateChange((state) => lifecycle.push(state));
+
+    instance.open();
+    instance.setInteractionState('speaking');
+    instance.setMicrophoneMuted(true);
+    instance.stop();
+    instance.close();
+    instance.destroy();
+
+    expect(interactions).toEqual(['speaking', 'idle']);
+    expect(microphone).toEqual([true]);
+    expect(lifecycle).toEqual(['open', 'closed']);
+  });
 });
 
 describe('cleanup manager', () => {

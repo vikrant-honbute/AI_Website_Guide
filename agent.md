@@ -29,18 +29,18 @@ Build a public fintech comparison page with a **Product type** select and **Comp
 
 ## Suggested layout for a new repository
 
-| Path | Responsibility |
-|---|---|
-| packages/protocol/ | Versioned JSON schemas, permitted operations, error codes, valid and invalid examples |
-| packages/web-sdk/src/core/ | Config, lifecycle, session, invitation triggers and isolated widget |
-| packages/web-sdk/src/context/ | Approved discovery, element registry, revisions, visibility and host adapters |
-| packages/web-sdk/src/voice/ | Consent, input gate, speech adapters, playback queue and interruption |
-| packages/web-sdk/src/actions/ | Highlights, scroll, permitted navigation, form previews, application and verification |
-| packages/web-sdk/src/privacy/ | Field classification, egress filter, manual-only policy and redacted diagnostics |
-| packages/web-sdk/src/transport/ | Mock and WebSocket adapters, sequencing, reconnect and cancellation |
-| apps/demo/ | Synthetic HTML host and later a reactive host |
-| services/backend/ | Later FastAPI gateway, orchestrator, model adapters, catalogue retrieval, rules and session state |
-| fixtures/ and tests/ | Synthetic scenarios, contract tests, browser tests and AI evaluation cases |
+| Path                            | Responsibility                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| packages/protocol/              | Versioned JSON schemas, permitted operations, error codes, valid and invalid examples             |
+| packages/web-sdk/src/core/      | Config, lifecycle, session, invitation triggers and isolated widget                               |
+| packages/web-sdk/src/context/   | Approved discovery, element registry, revisions, visibility and host adapters                     |
+| packages/web-sdk/src/voice/     | Consent, input gate, speech adapters, playback queue and interruption                             |
+| packages/web-sdk/src/actions/   | Highlights, scroll, permitted navigation, form previews, application and verification             |
+| packages/web-sdk/src/privacy/   | Field classification, egress filter, manual-only policy and redacted diagnostics                  |
+| packages/web-sdk/src/transport/ | Mock and WebSocket adapters, sequencing, reconnect and cancellation                               |
+| apps/demo/                      | Synthetic HTML host and later a reactive host                                                     |
+| services/backend/               | Later FastAPI gateway, orchestrator, model adapters, catalogue retrieval, rules and session state |
+| fixtures/ and tests/            | Synthetic scenarios, contract tests, browser tests and AI evaluation cases                        |
 
 Create directories when they have working code. Keep the SDK independent of React and any specific website. A website-specific selector belongs in a host adapter. Future Android and iOS implementations reuse contracts and test cases, with native control registration.
 
@@ -96,11 +96,55 @@ npm run dev
 
 Use npm install for initial setup if a lockfile does not exist, then commit the lockfile with the implementation when a commit is requested. Keep browser test doubles separate from manual verification with a real device voice. For Python changes, run the project’s configured checks and pytest. Test protocol fixtures with both Python and TypeScript once the backend exists.
 
-| Change | Minimum regression coverage |
-|---|---|
-| Widget, context, playback | T01–T04, T13 and keyboard checks from T17 |
-| Microphone, session, storage, model or logging | T05–T06, T14–T15, T18 and T19 |
-| Form, navigation or action policy | T07–T10, T14–T16 and T19–T20 |
-| Catalogue, dialogue or recommendations | T11–T12, T16–T18 and T21–T22 |
+| Change                                         | Minimum regression coverage               |
+| ---------------------------------------------- | ----------------------------------------- |
+| Widget, context, playback                      | T01–T04, T13 and keyboard checks from T17 |
+| Microphone, session, storage, model or logging | T05–T06, T14–T15, T18 and T19             |
+| Form, navigation or action policy              | T07–T10, T14–T16 and T19–T20              |
+| Catalogue, dialogue or recommendations         | T11–T12, T16–T18 and T21–T22              |
 
 Before reporting completion, list changed files, working behaviour, exact checks run, remaining limitations and the next unimplemented milestone. State clearly if only mocks ran. Do not claim production readiness from synthetic tests. Avoid adding unrelated features while fixing a failing test.
+
+## Development Efficiency and Token Management
+
+- Work incrementally on the requested step only.
+- Preserve existing working functionality.
+- Inspect only relevant source files.
+- Read applicable project instructions and
+  relevant PRD sections as needed.
+- Avoid repeatedly reading unchanged files.
+- Avoid unnecessary planning and exploration.
+- Do not print complete files or large logs.
+- Prefer targeted searches and small code changes.
+- Reuse existing utilities and dependencies.
+- Avoid premature abstractions.
+- Do not implement future milestones.
+- Do not create unnecessary documentation.
+- Keep progress updates concise.
+
+## Testing Strategy
+
+- Use focused tests for incremental changes.
+- Group related scenarios using shared fixtures.
+- Avoid duplicating existing test coverage.
+- Run affected tests during development.
+- Run the full regression suite at milestone
+  completion, before releases or when shared
+  functionality is significantly changed.
+- Use browser testing where browser behaviour
+  genuinely needs verification.
+- Avoid unnecessary screenshots and repeated
+  browser sessions.
+- Do not repeat successful checks unnecessarily.
+- Use concise test reporters where available.
+- Preserve privacy, security and data isolation
+  testing even during incremental development.
+- Never skip relevant failing tests to save tokens.
+
+## Response Guidelines
+
+- Do not provide lengthy explanations unless asked.
+- Do not reproduce generated source code in chat.
+- Summarize implementation in under 150 words.
+- Mention changed files, verification results
+  and unresolved issues.
