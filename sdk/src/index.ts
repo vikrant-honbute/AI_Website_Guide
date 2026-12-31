@@ -4,11 +4,18 @@ import type { AIJourneyConfig } from './types/config';
 
 export type {
   PermittedScreenAction,
+  ScreenChangedEvent,
+  ScreenChangedListener,
   ScreenContext,
   ScreenContextElement,
   ScreenContextLimits,
   ScreenElementVisibility,
 } from './types/screenContext';
+export type {
+  HighlightFailureReason,
+  HighlightOptions,
+  HighlightResult,
+} from './types/highlight';
 
 export const version = '1.0.0';
 

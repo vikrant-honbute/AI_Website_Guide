@@ -35,6 +35,7 @@
           class="comparison-card"
           aria-labelledby="compare-title"
           data-ai-journey-scope="public"
+          data-ai-journey-actions="activate"
         >
           <div class="card-heading">
             <div>
@@ -46,7 +47,11 @@
 
           <label for="product-type">Product type</label>
           <div class="select-wrap">
-            <select id="product-type" name="product-type">
+            <select
+              id="product-type"
+              name="product-type"
+              data-ai-journey-actions="select"
+            >
               <option value="LOAN">Loan</option>
               <option value="ACCOUNT">Account</option>
               <option value="CARD">Card</option>
@@ -54,7 +59,12 @@
             <span aria-hidden="true">⌄</span>
           </div>
 
-          <button id="compare-button" class="primary-button" type="button">
+          <button
+            id="compare-button"
+            class="primary-button"
+            type="button"
+            data-ai-journey-actions="activate"
+          >
             Compare options
             <span aria-hidden="true">→</span>
           </button>
@@ -102,15 +112,62 @@
           <div class="control-group">
             <h3>Screen context</h3>
             <div class="screen-context-panel">
-              <button type="button" id="extract-screen-context">
-                Extract Screen Context
-              </button>
+              <div class="control-grid">
+                <button type="button" data-observation-action="start">
+                  Start observation
+                </button>
+                <button type="button" data-observation-action="stop">
+                  Stop observation
+                </button>
+                <button type="button" data-observation-action="refresh">
+                  Refresh context
+                </button>
+              </div>
+              <p class="screen-revision">
+                Observation <strong id="observation-state">Stopped</strong> ·
+                Revision <strong id="screen-revision">0</strong>
+              </p>
               <pre
                 id="screen-context-output"
                 aria-live="polite"
                 aria-label="Sanitized screen context"
               >
-Press the button to inspect approved page context.</pre>
+Start observation or refresh to display approved screen context.</pre>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Highlight preview</h3>
+            <div class="highlight-controls">
+              <label for="highlight-target">Approved target</label>
+              <select
+                id="highlight-target"
+                aria-label="Approved highlight target"
+              ></select>
+              <div class="control-grid">
+                <button type="button" data-highlight-action="highlight">
+                  Highlight target
+                </button>
+                <button type="button" data-highlight-action="clear">
+                  Clear highlight
+                </button>
+              </div>
+              <p id="highlight-status" aria-live="polite">
+                Scroll the page to see the highlight follow its target.
+              </p>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Sample DOM changes</h3>
+            <div class="control-grid">
+              <button type="button" data-sample-action="add">Add sample</button>
+              <button type="button" data-sample-action="remove">
+                Remove sample
+              </button>
+              <button type="button" data-sample-action="toggle-disabled">
+                Toggle disabled
+              </button>
             </div>
           </div>
 

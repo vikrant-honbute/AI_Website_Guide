@@ -21,6 +21,7 @@ const CANDIDATE_SELECTOR = [
   'h6',
   'form',
   'dialog',
+  '[data-ai-journey-actions]',
   '[role="button"]',
   '[role="link"]',
   '[role="textbox"]',
@@ -121,14 +122,121 @@ export class ScreenContextExtractor {
 
     return {
       version: 1,
+      screenRev: 0,
       page: pageTitle === undefined ? {} : { title: pageTitle },
       elements,
       truncated: this.#truncated,
     };
   }
 
+  resolveTarget(
+    id: string,
+  ): { element: Element; context: ScreenContextElement } | undefined {
+    const element = this.#registry.resolve(id);
+    if (!element) {
+      return undefined;
+    }
+
+    if (
+      !element.matches(CANDIDATE_SELECTOR) ||
+      !this.#isApproved(element) ||
+      this.#isSensitiveField(element)
+    ) {
+      this.#registry.unregister(id);
+      return undefined;
+    }
+
+    return { element, context: this.#createElementContext(element, id) };
+  }
+
+  isObservationRelevant(node: Node): boolean {
+    const element = this.#elementFromNode(node);
+    if (!element) {
+      return false;
+    }
+
+    return (
+      this.#isPageMetadata(element) ||
+      (this.#isApprovedMetadata(element) &&
+        element.closest(PUBLIC_SCOPE_SELECTOR) !== null)
+    );
+  }
+
+  isWithinPublicScope(element: Element): boolean {
+    return element.closest(PUBLIC_SCOPE_SELECTOR) !== null;
+  }
+
+  isPrivacyBoundary(element: Element): boolean {
+    return element.matches(PRIVATE_SELECTOR);
+  }
+
+  isExcludedFromContext(node: Node): boolean {
+    const element = this.#elementFromNode(node);
+    return element ? element.closest(PRIVATE_SELECTOR) !== null : false;
+  }
+
+  containsApprovedScope(node: Node): boolean {
+    const element = this.#elementFromNode(node);
+    if (!element) {
+      return false;
+    }
+
+    if (
+      element.matches(PUBLIC_SCOPE_SELECTOR) &&
+      this.#isApprovedMetadata(element)
+    ) {
+      return true;
+    }
+
+    return Array.from(element.querySelectorAll(PUBLIC_SCOPE_SELECTOR)).some(
+      (scope) => this.#isApprovedMetadata(scope),
+    );
+  }
+
+  containsPrivacyBoundary(node: Node): boolean {
+    const element = this.#elementFromNode(node);
+    return (
+      element !== undefined &&
+      (this.isPrivacyBoundary(element) ||
+        element.querySelector(PRIVATE_SELECTOR) !== null)
+    );
+  }
+
+  containsPageMetadata(node: Node): boolean {
+    const element = this.#elementFromNode(node);
+    if (!element) {
+      return false;
+    }
+
+    return (
+      this.#isPageMetadata(element) ||
+      Array.from(
+        element.querySelectorAll('meta[name="ai-journey-page-title"]'),
+      ).some((metadata) => this.#isPageMetadata(metadata))
+    );
+  }
+
+  isPageMetadata(element: Element): boolean {
+    return this.#isPageMetadata(element);
+  }
+
   clear(): void {
     this.#registry.clear();
+  }
+
+  #elementFromNode(node: Node): Element | undefined {
+    if (node.nodeType === 1) {
+      return node as Element;
+    }
+    return node.parentElement ?? undefined;
+  }
+
+  #isPageMetadata(element: Element): boolean {
+    return (
+      element.localName === 'meta' &&
+      element.getAttribute('name') === 'ai-journey-page-title' &&
+      this.#isApprovedMetadata(element)
+    );
   }
 
   #readPageTitle(): string | undefined {
@@ -158,6 +266,10 @@ export class ScreenContextExtractor {
         element.getAttribute('aria-readonly') === 'true',
       permittedActions: this.#getPermittedActions(element),
     };
+    const expanded = element.getAttribute('aria-expanded');
+    if (expanded !== null) {
+      context.expanded = expanded === 'true';
+    }
 
     const text: ReadTextResult = this.#shouldReadElementText(element)
       ? this.#readApprovedText(element)
@@ -180,8 +292,11 @@ export class ScreenContextExtractor {
     }
 
     const options = this.#getOptions(element);
-    if (options.length > 0) {
-      context.options = options;
+    if (options.labels.length > 0) {
+      context.options = options.labels;
+    }
+    if (options.disabledLabels.length > 0) {
+      context.disabledOptions = options.disabledLabels;
     }
 
     return context;
@@ -248,27 +363,37 @@ export class ScreenContextExtractor {
     return labels ? Array.from(labels) : [];
   }
 
-  #getOptions(element: Element): string[] {
+  #getOptions(element: Element): {
+    labels: string[];
+    disabledLabels: string[];
+  } {
     const optionElements = this.#getOptionElements(element);
-    const options: string[] = [];
+    const labels: string[] = [];
+    const disabledLabels: string[] = [];
 
     for (const option of optionElements) {
       if (!this.#isApproved(option) || this.#isSensitiveField(option)) {
         continue;
       }
 
-      if (options.length >= this.#limits.maxOptionsPerElement) {
+      if (labels.length >= this.#limits.maxOptionsPerElement) {
         this.#truncated = true;
         break;
       }
 
       const text = this.#readApprovedText(option).text;
       if (text !== undefined) {
-        options.push(text);
+        labels.push(text);
+        if (
+          option.getAttribute('aria-disabled') === 'true' ||
+          option.matches(':disabled')
+        ) {
+          disabledLabels.push(text);
+        }
       }
     }
 
-    return options;
+    return { labels, disabledLabels };
   }
 
   #getOptionElements(element: Element): Element[] {

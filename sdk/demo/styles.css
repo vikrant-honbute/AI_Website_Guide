@@ -383,6 +383,33 @@ select:focus-visible {
   min-width: 0;
 }
 
+.highlight-controls {
+  display: grid;
+  gap: 8px;
+}
+
+.highlight-controls label {
+  margin-bottom: 0;
+}
+
+#highlight-status {
+  margin: 0;
+  color: #68768b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.screen-revision {
+  margin: 10px 0 0;
+  color: #68768b;
+  font-size: 11px;
+}
+
+.screen-revision strong {
+  color: #31415b;
+  font-weight: 650;
+}
+
 .screen-context-panel button {
   min-height: 34px;
   border: 1px solid #dfe6ef;
@@ -407,6 +434,22 @@ select:focus-visible {
   padding: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.observation-sample {
+  min-height: 36px;
+  margin-top: 16px;
+  border: 1px solid #dfe6ef;
+  border-radius: 9px;
+  background: #fff;
+  color: #34445e;
+  cursor: pointer;
+  padding: 0 12px;
+}
+
+.observation-sample:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .control-grid button:hover {

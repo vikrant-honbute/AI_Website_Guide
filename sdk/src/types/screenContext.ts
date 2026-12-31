@@ -21,19 +21,29 @@ export interface ScreenContextElement {
   label?: string;
   text?: string;
   options?: string[];
+  disabledOptions?: string[];
   visibility: ScreenElementVisibility;
   inViewport: boolean;
   enabled: boolean;
   required: boolean;
   readOnly: boolean;
+  expanded?: boolean;
   permittedActions: PermittedScreenAction[];
 }
 
 export interface ScreenContext {
   version: 1;
+  screenRev: number;
   page: {
     title?: string;
   };
   elements: ScreenContextElement[];
   truncated: boolean;
 }
+
+export interface ScreenChangedEvent {
+  screenRev: number;
+  context: ScreenContext;
+}
+
+export type ScreenChangedListener = (event: ScreenChangedEvent) => void;

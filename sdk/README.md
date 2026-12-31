@@ -60,7 +60,42 @@ The extractor does not read form values, URLs, raw HTML, storage, or transmit da
 
 ```ts
 const context = assistant.getScreenContext();
+
+assistant.startObserving();
+const unsubscribe = assistant.on('screen:changed', ({ screenRev, context }) => {
+  // Use the sanitized snapshot and its monotonically increasing revision.
+});
+assistant.refreshContext(); // Call after a host-router transition.
+assistant.stopObserving();
+unsubscribe();
 ```
+
+## Highlighting approved elements
+
+Highlighting requires an element from the latest screen context with at least one host-approved action. It draws a transparent, click-through overlay without changing the target element. Hidden, obstructed, off-screen, stale, and unauthorized targets are rejected.
+
+```ts
+const context = assistant.getScreenContext();
+const target = context.elements.find((element) =>
+  element.permittedActions.includes('activate'),
+);
+
+if (target) {
+  const result = assistant.highlight(target.id, {
+    screenRev: context.screenRev,
+    color: '#8B5CF6',
+    padding: 4,
+    borderRadius: 12,
+  });
+  if (!result.success) {
+    console.warn(`Highlight unavailable: ${result.reason}`);
+  }
+}
+
+assistant.clearHighlight();
+```
+
+Only one target can be highlighted at a time. Highlights are cleared by `clearHighlight()`, `stop()`, `close()`, and `destroy()`. The SDK does not scroll to, focus, or activate the target.
 
 For a browser script, load `dist/ai-journey-sdk.iife.js` and call:
 

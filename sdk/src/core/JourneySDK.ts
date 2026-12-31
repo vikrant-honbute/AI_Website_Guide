@@ -1,9 +1,15 @@
 import { CleanupManager } from './CleanupManager';
 import { ScreenContextExtractor } from '../context/ScreenContextExtractor';
+import { ScreenObserver } from '../context/ScreenObserver';
+import { HighlightingEngine } from '../ui/HighlightingEngine';
 import { AssistantWidget } from '../ui/AssistantWidget';
 import type { ResolvedAIJourneyConfig } from '../types/config';
+import type { HighlightOptions, HighlightResult } from '../types/highlight';
 import type { LifecycleState } from '../types/lifecycle';
-import type { ScreenContext } from '../types/screenContext';
+import type {
+  ScreenChangedListener,
+  ScreenContext,
+} from '../types/screenContext';
 import type { AssistantInteractionState } from '../types/widget';
 import { createLogger } from '../utils/logger';
 
@@ -16,7 +22,8 @@ export class JourneySDK {
   readonly #onDestroy: OnDestroy;
   readonly #log: ReturnType<typeof createLogger>;
   readonly #microphoneMuteListeners = new Set<MicrophoneMuteListener>();
-  #screenContextExtractor: ScreenContextExtractor | undefined;
+  #screenObserver: ScreenObserver | undefined;
+  #highlighter: HighlightingEngine | undefined;
   readonly #lifecycleStateListeners = new Set<
     (state: LifecycleState) => void
   >();
@@ -34,11 +41,18 @@ export class JourneySDK {
     this.#log = createLogger(config.debug);
 
     if (typeof document !== 'undefined') {
-      this.#screenContextExtractor = new ScreenContextExtractor(
+      const extractor = new ScreenContextExtractor(
         document,
         config.screenContext,
       );
-      this.#cleanups.add(() => this.#screenContextExtractor?.clear());
+      const screenObserver = new ScreenObserver(document, extractor);
+      this.#screenObserver = screenObserver;
+      this.#cleanups.add(() => screenObserver.dispose());
+      const highlighter = new HighlightingEngine(document, extractor, () =>
+        screenObserver.refreshContext(),
+      );
+      this.#highlighter = highlighter;
+      this.#cleanups.add(() => highlighter.dispose());
       const widget = new AssistantWidget(document, config.widget, {
         onOpen: () => this.open(),
         onClose: () => this.close(),
@@ -62,11 +76,52 @@ export class JourneySDK {
 
   getScreenContext(): ScreenContext {
     this.#assertNotDestroyed('extract screen context from');
-    if (!this.#screenContextExtractor) {
+    if (!this.#screenObserver) {
       throw new Error('Screen context extraction requires a browser document.');
     }
 
-    return this.#screenContextExtractor.extract();
+    return this.#screenObserver.refreshContext();
+  }
+
+  startObserving(): void {
+    this.#assertNotDestroyed('start observing on');
+    this.#requireScreenObserver().startObserving();
+  }
+
+  stopObserving(): void {
+    if (this.#state === 'destroyed') {
+      return;
+    }
+
+    this.#screenObserver?.stopObserving();
+  }
+
+  refreshContext(): ScreenContext {
+    this.#assertNotDestroyed('refresh screen context on');
+    return this.#requireScreenObserver().refreshContext();
+  }
+
+  on(event: 'screen:changed', listener: ScreenChangedListener): () => void {
+    this.#assertNotDestroyed('subscribe to screen changes on');
+    if (event !== 'screen:changed') {
+      throw new Error(`Unsupported AIJourney event "${event}".`);
+    }
+
+    return this.#requireScreenObserver().onScreenChanged(listener);
+  }
+
+  highlight(elementId: string, options?: HighlightOptions): HighlightResult {
+    this.#assertNotDestroyed('highlight an element on');
+    return (
+      this.#highlighter?.highlight(elementId, options) ?? {
+        success: false,
+        reason: 'unavailable',
+      }
+    );
+  }
+
+  clearHighlight(): void {
+    this.#highlighter?.clearHighlight();
   }
 
   open(): void {
@@ -99,6 +154,7 @@ export class JourneySDK {
       return;
     }
 
+    this.clearHighlight();
     this.setInteractionState('idle');
   }
 
@@ -189,6 +245,14 @@ export class JourneySDK {
         `Cannot ${operation} a destroyed AIJourney SDK instance. Initialize a new instance instead.`,
       );
     }
+  }
+
+  #requireScreenObserver(): ScreenObserver {
+    if (!this.#screenObserver) {
+      throw new Error('Screen observation requires a browser document.');
+    }
+
+    return this.#screenObserver;
   }
 
   #setMicrophoneMuted(muted: boolean): void {
