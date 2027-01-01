@@ -38,7 +38,7 @@ function mountApprovedTargets(): void {
       <section id="product-card" aria-label="Product card" data-ai-journey-actions="activate">
         <button id="compare" data-ai-journey-actions="activate">Compare</button>
         <label for="product-type">Product type</label>
-        <select id="product-type" name="product-type" data-ai-journey-actions="select">
+        <select id="product-type" name="product-type" data-ai-journey-field-classification="PUBLIC" data-ai-journey-actions="select">
           <option>Loan</option>
         </select>
       </section>

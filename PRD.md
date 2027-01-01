@@ -202,7 +202,15 @@ Use retrieval-augmented generation (RAG) to explain approved material. Store num
 
 ### R09 · Strict mode is the default
 
-The host classifies each route and element before exposing it. Public product pages can support explanations and reversible filters. On mixed forms, restrict assistance to explicitly approved non-sensitive controls. Before a private step renders, the host signals a pause. If classification is missing, disable observation and automation. Recheck locally on focus and route changes.
+The host classifies each route and field before exposing it. Public product pages can support explanations and reversible filters. Form fields use three classifications, configured by the host per field or container:
+
+| Classification | Fields | Behaviour |
+|---|---|---|
+| `PUBLIC` | Approved non-sensitive form fields | Metadata can appear in screen context; filling still requires host permission and explicit user confirmation. |
+| `CONSENT_REQUIRED` | Customer name; residential address and its subfields; income, amount, currency and frequency | May be filled only through explicitly authorized, user-confirmed local operations. Only field metadata appears in general screen context, never values. Host classification can raise but not lower this class. |
+| `RESTRICTED` | PAN and Aadhaar numbers; bank account and card credentials; OTP, passwords, PIN and CVV; authentication fields; financial authorization; legal consent and final submission | Always manual. Excluded from context, actions and fill operations. |
+
+Unknown, unclassified or invalidly classified fields remain `RESTRICTED`. Before a private step renders, the host signals a pause. If classification is missing, disable observation and automation for that field. Recheck locally on focus, route changes and classification changes.
 
 | Fintech area | What the SDK may do | What stays with the visitor or provider |
 |---|---|---|
@@ -217,17 +225,17 @@ A button labelled “Continue” can change meaning between screens. Check its h
 
 | Data or action | Pilot behaviour |
 |---|---|
-| Approved public labels and catalogue preferences | Allow only the minimum needed for the current task. |
-| Name, full address, residential city or PIN, phone, email, date of birth, personal IDs, financial or health details | Never ask for, extract for autofill, repeat, persist or transmit as form context. Guide manual entry. |
-| Password, PIN for authentication, OTP, payment credentials, signature or legal consent | Always manual. Never provide a tool that reads or writes these values. |
-| Unknown field or unclassified screen | Deny access until explicitly classified by the host. |
+| Approved public labels, fields and catalogue preferences | Allow only the minimum needed for the current task. |
+| Customer name; residential address and subfields; income, amount, currency and frequency (`CONSENT_REQUIRED`) | Keep values out of general screen context, logs, analytics and persistent storage. Fill only through an explicitly authorized, user-confirmed local preview and confirmation for one field at a time. Require separate consent for each fill operation, never infer missing information, and do not automatically transmit values to any backend or AI provider. |
+| PAN, Aadhaar, phone, email, date of birth, personal IDs, bank or card credentials, OTP, passwords, PIN, CVV, authentication fields, financial/health details or legal consent (`RESTRICTED`) | Always manual. Never read, write, repeat, persist or transmit these values. Guide manual entry. |
+| Unknown, unclassified or invalidly classified field | Remain `RESTRICTED` until explicitly classified by the host. Host classification may elevate but never downgrade a known sensitive category. |
 | Private step or sensitive field focus | Suspend capture before entry, clear buffered input, stop related automation and display “Please enter this yourself. Voice is paused.” |
-| Final submission or irreversible commitment | User performs it directly after review. |
+| Final submission or irreversible commitment | User performs it directly after review. Never automatically submit. |
 | Support handoff | Ask for permission and show the sanitized summary before transmission. No raw audio or transcript. |
 
 **Voice privacy is a separate problem.** Filtering the DOM cannot prevent someone from speaking a private detail. In strict mode, process free speech locally and send only validated, permitted intent and slots, or use an approved local redaction path that meets the deployment policy. A transcript filter applied after cloud transcription cannot keep the original audio off the server. If an adequate local path is unavailable, disable free-form cloud voice input in strict mode and offer locally screened text or approved choices. Treat unrestricted remote speech processing as a separate product decision. Apply the same outbound checks to typed input, errors, traces and analytics.
 
-**Future address mode, disabled in the pilot.** The desired experience is a single utterance mapped to flat, building, locality, city, district, state, postal code and country, even when fields appear in another order. For example, the synthetic phrase “Flat 302, Example Heights, Example Park, Example City, Example State, 000000” supplies six values. District and country remain unknown. A future approved design would require explicit per-use consent, on-device transcription and extraction, local validation, an editable preview, confirmation, local-only writes and immediate disposal. Ask the person to check inconsistent location information manually. No raw address goes to the AI backend. Consent alone does not enable this feature in the current release.
+**Future address mode, disabled in the pilot.** The desired experience is a single utterance mapped to flat, building, locality, city, district, state, postal code and country, even when fields appear in another order. For example, the synthetic phrase “Flat 302, Example Heights, Example Park, Example City, Example State, 000000” supplies six values. District and country remain unknown. A future approved design would require explicit per-use consent, on-device transcription and extraction, local validation, an editable preview, confirmation, local-only writes and immediate disposal. Ask the person to check inconsistent location information manually. No raw address goes to the AI backend. Consent alone does not enable automatic multi-field extraction in the current release; individual residence fields may be filled only through the local, explicitly authorized, user-confirmed operation above.
 
 **Operational controls** · Use authenticated sessions bound to host, origin and tenant. Use encrypted transport in deployed environments, server-side provider credentials, rate and size limits, and isolated tenant data. Keep permitted working state in memory by default, expire it on close or inactivity, and avoid raw audio, transcript, DOM and field-value logging. Proposed idle expiry is 15 minutes. Collect only coarse outcomes, bounded error codes and timings. Confirm retention and provider settings before a real deployment.
 

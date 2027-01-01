@@ -1,7 +1,12 @@
+import type { FieldClassification } from './privacy';
+
 export type ScreenElementVisibility =
   'visible' | 'hidden' | 'offscreen' | 'obstructed';
 
-export type PermittedScreenAction = 'activate' | 'focus' | 'select' | 'toggle';
+export type PermittedScreenAction =
+  'activate' | 'focus' | 'select' | 'toggle' | 'fill';
+
+export type ScreenClickEffect = 'read-only' | 'accordion' | 'navigation';
 
 export interface ScreenContextLimits {
   maxElements?: number;
@@ -28,6 +33,8 @@ export interface ScreenContextElement {
   required: boolean;
   readOnly: boolean;
   expanded?: boolean;
+  clickEffect?: ScreenClickEffect;
+  fieldClassification?: FieldClassification;
   permittedActions: PermittedScreenAction[];
 }
 

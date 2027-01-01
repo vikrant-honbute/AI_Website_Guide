@@ -70,11 +70,11 @@ describe('screen observation', () => {
     document.body.innerHTML = `
       <main data-ai-journey-scope="public">
         <button id="action">Continue</button>
-        <select aria-label="Product type">
+        <select aria-label="Product type" data-ai-journey-field-classification="PUBLIC">
           <option>Loan</option>
           <option>Account</option>
         </select>
-        <div role="combobox" aria-label="Journey type" aria-expanded="false"></div>
+        <div role="combobox" aria-label="Journey type" aria-expanded="false" data-ai-journey-field-classification="PUBLIC"></div>
       </main>
       <section id="developer-panel" data-ai-journey-exclude>
         <span>Developer output</span>

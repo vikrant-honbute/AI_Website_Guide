@@ -6,6 +6,7 @@ export type {
   PermittedScreenAction,
   ScreenChangedEvent,
   ScreenChangedListener,
+  ScreenClickEffect,
   ScreenContext,
   ScreenContextElement,
   ScreenContextLimits,
@@ -16,6 +17,50 @@ export type {
   HighlightOptions,
   HighlightResult,
 } from './types/highlight';
+export type {
+  FieldClassification,
+  FieldFillConfirmRequest,
+  FieldFillPreviewRequest,
+  FieldFillPreviewResult,
+  FieldFillPreviewStatus,
+  FieldFillReasonCode,
+  FieldFillResult,
+  FieldFillStatus,
+} from './types/privacy';
+export type {
+  ActionOperation,
+  ActionReasonCode,
+  ActionRequest,
+  ActionResult,
+  ActionStatus,
+  BaseTargetActionRequest,
+  ClearHighlightActionRequest,
+  ClickActionRequest,
+  HighlightActionRequest,
+  ScrollActionRequest,
+} from './types/actions';
+export type {
+  FormCheckChange,
+  FormExecutionResult,
+  FormExecutionStatus,
+  FormFieldChange,
+  FormFieldChangeBase,
+  FormFieldExecutionResult,
+  FormFieldExecutionStatus,
+  FormFieldOperation,
+  FormFillChange,
+  FormProposalConfirmRequest,
+  FormProposalFieldResult,
+  FormProposalFieldStatus,
+  FormProposalRequest,
+  FormProposalResult,
+  FormProposalStatus,
+  FormReasonCode,
+  FormSelectChange,
+  FormUncheckChange,
+  FormUndoRequest,
+  FormUndoResult,
+} from './types/forms';
 
 export const version = '1.0.0';
 

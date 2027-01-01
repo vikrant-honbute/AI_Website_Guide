@@ -32,7 +32,9 @@ body {
 }
 
 button,
-select {
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -136,6 +138,7 @@ h1 {
 }
 
 .comparison-card,
+.form-card,
 .demo-panel {
   border: 1px solid #e5eaf2;
   border-radius: 22px;
@@ -266,6 +269,56 @@ select:focus-visible {
   font-size: 11px;
 }
 
+.safe-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.secondary-button,
+.faq-toggle {
+  min-height: 40px;
+  border: 1px solid #dfe6ef;
+  border-radius: 9px;
+  background: #fff;
+  color: #34445e;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 11px;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.secondary-button:hover,
+.faq-toggle:hover {
+  border-color: #adc4ef;
+  background: #f7faff;
+}
+
+.secondary-button-restricted {
+  border-style: dashed;
+  color: #8a5a1a;
+}
+
+.faq-section {
+  grid-column: 1 / -1;
+  border: 1px solid #e5eaf2;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 16px 48px rgba(27, 45, 80, 0.07);
+  padding: 25px 28px 22px;
+}
+
+.faq-answer {
+  margin-top: 12px;
+  color: #63718a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .detail-preview {
   display: grid;
   gap: 13px;
@@ -311,6 +364,89 @@ select:focus-visible {
   margin-top: 3px;
   color: #8591a5;
   font-size: 10px;
+}
+
+.form-card {
+  grid-column: 1 / -1;
+  padding: 28px;
+}
+
+.form-card .card-heading {
+  align-items: center;
+}
+
+.form-card .card-heading h2 {
+  margin-bottom: 0;
+}
+
+.form-demo-intro {
+  max-width: 720px;
+  margin: 12px 0 22px;
+  color: #68768b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.form-field {
+  display: grid;
+  gap: 7px;
+}
+
+.form-field label {
+  color: #56657b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+  background: #fff;
+  color: #172033;
+  font-size: 13px;
+  padding: 9px 12px;
+}
+
+.form-field textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  border-color: #2457d6;
+  outline: 3px solid rgba(36, 87, 214, 0.14);
+}
+
+.form-field-toggle {
+  align-content: end;
+}
+
+.form-field-toggle label {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #dfe6ef;
+  border-radius: 11px;
+  padding: 9px 12px;
+}
+
+.form-field-toggle input {
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
 }
 
 .demo-panel {
@@ -392,11 +528,27 @@ select:focus-visible {
   margin-bottom: 0;
 }
 
-#highlight-status {
+#highlight-status,
+#action-status {
   margin: 0;
   color: #68768b;
   font-size: 11px;
   line-height: 1.5;
+}
+
+#action-result-output {
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  border: 1px solid #e8edf4;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #34445e;
+  font-size: 10px;
+  line-height: 1.5;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .screen-revision {
@@ -506,12 +658,21 @@ footer {
     font-size: clamp(39px, 11vw, 54px);
   }
 
-  .comparison-card {
+  .comparison-card,
+  .form-card {
     padding: 23px;
   }
 
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-card,
   .demo-panel {
     grid-column: auto;
+  }
+
+  .demo-panel {
     padding: 22px;
   }
 
@@ -537,6 +698,7 @@ footer {
   }
 
   .comparison-card,
+  .form-card,
   .demo-panel {
     border-radius: 18px;
     padding: 19px;

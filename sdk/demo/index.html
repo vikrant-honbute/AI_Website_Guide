@@ -50,6 +50,7 @@
             <select
               id="product-type"
               name="product-type"
+              data-ai-journey-field-classification="PUBLIC"
               data-ai-journey-actions="select"
             >
               <option value="LOAN">Loan</option>
@@ -72,6 +73,30 @@
             Choose a product type to begin.
           </p>
 
+          <div class="safe-actions" aria-label="Read-only host actions">
+            <button
+              id="view-details"
+              class="secondary-button"
+              type="button"
+              data-ai-journey-actions="activate"
+              data-ai-journey-click-effect="read-only"
+            >
+              View details
+            </button>
+            <button
+              id="submit-application"
+              class="secondary-button secondary-button-restricted"
+              type="button"
+              data-ai-journey-actions="activate"
+              data-ai-journey-click-effect="read-only"
+            >
+              Submit application
+            </button>
+          </div>
+          <p id="view-details-result" class="compare-result" aria-live="polite">
+            Read-only details stay in this demo.
+          </p>
+
           <div class="detail-preview" aria-label="Example comparison details">
             <div>
               <span class="detail-icon" aria-hidden="true">↗</span>
@@ -90,6 +115,119 @@
               >
             </div>
           </div>
+        </section>
+
+        <section
+          class="form-card"
+          aria-labelledby="form-demo-title"
+          data-ai-journey-scope="public"
+        >
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">SYNTHETIC PREFERENCES</p>
+              <h2 id="form-demo-title">Profile preferences</h2>
+            </div>
+            <span class="simulated-badge">LOCAL ONLY</span>
+          </div>
+          <p class="form-demo-intro">
+            These synthetic fields demonstrate editable multi-field proposals.
+            Nothing is submitted, persisted or sent to a service.
+          </p>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="preference-category">Product category</label>
+              <div class="select-wrap">
+                <select
+                  id="preference-category"
+                  name="preference-category"
+                  data-ai-journey-field-classification="PUBLIC"
+                  data-ai-journey-actions="select"
+                >
+                  <option value="">Choose category</option>
+                  <option value="LOAN">Loan</option>
+                  <option value="ACCOUNT">Account</option>
+                  <option value="CARD">Card</option>
+                </select>
+                <span aria-hidden="true">⌄</span>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="preference-variant">Product variant</label>
+              <div class="select-wrap">
+                <select
+                  id="preference-variant"
+                  name="preference-variant"
+                  data-ai-journey-field-classification="PUBLIC"
+                  data-ai-journey-actions="select"
+                  disabled
+                >
+                  <option value="">Choose category first</option>
+                </select>
+                <span aria-hidden="true">⌄</span>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="preference-language">Preferred language</label>
+              <input
+                id="preference-language"
+                name="preferred-language"
+                data-ai-journey-field-classification="PUBLIC"
+                data-ai-journey-actions="fill"
+                value=""
+              />
+            </div>
+
+            <div class="form-field form-field-toggle">
+              <label for="paperless-statements">
+                <input
+                  id="paperless-statements"
+                  name="paperless-statements"
+                  type="checkbox"
+                  data-ai-journey-field-classification="PUBLIC"
+                  data-ai-journey-actions="toggle"
+                />
+                Paperless statements
+              </label>
+            </div>
+
+            <div class="form-field">
+              <label for="demo-customer-name">Customer name</label>
+              <input
+                id="demo-customer-name"
+                name="customerName"
+                data-ai-journey-field-classification="CONSENT_REQUIRED"
+                data-ai-journey-actions="fill"
+                value=""
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="demo-customer-address">Residential address</label>
+              <textarea
+                id="demo-customer-address"
+                name="address"
+                data-ai-journey-field-classification="CONSENT_REQUIRED"
+                data-ai-journey-actions="fill"
+              ></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="demo-monthly-income">Monthly income</label>
+              <input
+                id="demo-monthly-income"
+                name="monthlyIncome"
+                data-ai-journey-field-classification="CONSENT_REQUIRED"
+                data-ai-journey-actions="fill"
+                value=""
+              />
+            </div>
+          </div>
+          <p id="form-demo-status" class="compare-result" aria-live="polite">
+            Propose a synthetic change from the developer controls below.
+          </p>
         </section>
 
         <section
@@ -159,6 +297,70 @@ Start observation or refresh to display approved screen context.</pre>
           </div>
 
           <div class="control-group">
+            <h3>Action executor</h3>
+            <div class="highlight-controls">
+              <label for="action-target">Approved target</label>
+              <select
+                id="action-target"
+                aria-label="Approved action target"
+              ></select>
+              <div class="control-grid">
+                <button type="button" data-action-exec="highlight">
+                  Highlight via executor
+                </button>
+                <button type="button" data-action-exec="scroll">
+                  Scroll to target
+                </button>
+                <button type="button" data-action-exec="click">
+                  Click target
+                </button>
+                <button type="button" data-action-exec="clear-highlight">
+                  Clear highlight
+                </button>
+              </div>
+              <div class="control-grid">
+                <button type="button" data-action-exec="view-details">
+                  Click View details
+                </button>
+                <button type="button" data-action-exec="expand-faq">
+                  Expand FAQ
+                </button>
+                <button type="button" data-action-exec="restricted">
+                  Try restricted action
+                </button>
+              </div>
+              <p id="action-status" aria-live="polite">
+                Actions return sanitized result codes only.
+              </p>
+              <pre
+                id="action-result-output"
+                aria-live="polite"
+                aria-label="Sanitized action result"
+              >
+No action executed yet.</pre>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Multi-field form proposals</h3>
+            <p class="demo-disclaimer">
+              Opens the editable confirmation panel above the widget. Applied
+              values stay local and results contain sanitized codes only.
+            </p>
+            <div class="control-grid">
+              <button type="button" data-form-action="propose-valid">
+                Propose valid changes
+              </button>
+              <button type="button" data-form-action="propose-partial">
+                Propose partial failure
+              </button>
+              <button type="button" data-form-action="cancel">
+                Cancel proposal
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
             <h3>Sample DOM changes</h3>
             <div class="control-grid">
               <button type="button" data-sample-action="add">Add sample</button>
@@ -212,6 +414,39 @@ Start observation or refresh to display approved screen context.</pre>
           <div class="demo-status" aria-live="polite">
             <span>Instance <strong id="instance-state">Ready</strong></span>
             <span>Assistant <strong id="interaction-state">Idle</strong></span>
+          </div>
+        </section>
+
+        <section
+          id="faq-section"
+          class="faq-section"
+          aria-labelledby="faq-title"
+          data-ai-journey-scope="public"
+          data-ai-journey-actions="activate"
+          data-ai-journey-label="FAQ section"
+        >
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">NEED TO KNOW</p>
+              <h2 id="faq-title">Frequently asked questions</h2>
+            </div>
+          </div>
+          <button
+            id="faq-toggle"
+            class="faq-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="faq-answer"
+            data-ai-journey-actions="activate"
+            data-ai-journey-click-effect="accordion"
+          >
+            Expand FAQ
+          </button>
+          <div id="faq-answer" class="faq-answer" hidden>
+            <p>
+              Synthetic FAQ answer. Product terms are placeholders and no real
+              offers are shown.
+            </p>
           </div>
         </section>
       </main>

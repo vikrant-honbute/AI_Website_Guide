@@ -60,6 +60,263 @@ export function createWidgetStyles(config: ResolvedWidgetConfig): string {
       pointer-events: none;
     }
 
+    .form-proposal-slot {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 10px);
+      width: min(360px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
+    :host([data-position="bottom-left"]) .form-proposal-slot {
+      right: auto;
+      left: 0;
+    }
+
+    .form-proposal-panel [hidden] {
+      display: none !important;
+    }
+
+    .form-proposal-panel {
+      display: grid;
+      gap: 10px;
+      max-height: min(70vh, 520px);
+      overflow: auto;
+      border: 1px solid var(--aj-border);
+      border-radius: 18px;
+      background: var(--aj-surface);
+      box-shadow: 0 16px 44px rgba(15, 23, 42, 0.2), 0 2px 8px rgba(15, 23, 42, 0.08);
+      padding: 14px;
+      color: var(--aj-text);
+      pointer-events: auto;
+      text-align: left;
+    }
+
+    .form-proposal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .form-proposal-eyebrow {
+      margin: 0 0 3px;
+      color: var(--aj-muted);
+      font-size: 9px;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+    }
+
+    .form-proposal-title {
+      margin: 0;
+      color: var(--aj-text);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .form-proposal-count {
+      flex: 0 0 auto;
+      border-radius: 99px;
+      background: var(--aj-control);
+      color: var(--aj-muted);
+      font-size: 10px;
+      font-weight: 650;
+      padding: 4px 8px;
+      white-space: nowrap;
+    }
+
+    .form-proposal-note,
+    .form-proposal-dependency,
+    .form-proposal-field-error,
+    .form-proposal-status {
+      margin: 0;
+      color: var(--aj-muted);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+    .form-proposal-fields {
+      display: grid;
+      gap: 9px;
+    }
+
+    .form-proposal-field {
+      display: grid;
+      gap: 5px;
+      border-top: 1px solid var(--aj-border);
+      padding-top: 9px;
+    }
+
+    .form-proposal-field:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .form-proposal-field-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .form-proposal-field-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: var(--aj-text);
+      font-size: 11px;
+      font-weight: 650;
+    }
+
+    .form-proposal-badge {
+      border-radius: 99px;
+      background: var(--aj-control);
+      color: var(--aj-muted);
+      font-size: 9px;
+      font-weight: 650;
+      padding: 2px 6px;
+    }
+
+    .form-proposal-badge[data-consent="true"] {
+      background: rgba(180, 83, 9, 0.14);
+      color: #b45309;
+    }
+
+    .form-proposal-input {
+      width: 100%;
+      min-height: 32px;
+      border: 1px solid var(--aj-border);
+      border-radius: 8px;
+      outline: 0;
+      background: var(--aj-control);
+      color: var(--aj-text);
+      font: inherit;
+      font-size: 11px;
+      padding: 6px 8px;
+    }
+
+    .form-proposal-input:focus-visible {
+      border-color: var(--aj-primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--aj-primary) 22%, transparent);
+    }
+
+    .form-proposal-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--aj-text);
+      font-size: 11px;
+    }
+
+    .form-proposal-toggle-input,
+    .form-proposal-consent-input {
+      accent-color: var(--aj-primary);
+    }
+
+    .form-proposal-remove,
+    .form-proposal-cancel,
+    .form-proposal-confirm,
+    .form-proposal-undo,
+    .form-proposal-close {
+      min-height: 28px;
+      border: 1px solid var(--aj-border);
+      border-radius: 8px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 10px;
+      font-weight: 650;
+      padding: 0 8px;
+    }
+
+    .form-proposal-remove,
+    .form-proposal-cancel,
+    .form-proposal-close,
+    .form-proposal-undo {
+      background: transparent;
+      color: var(--aj-muted);
+    }
+
+    .form-proposal-remove:hover,
+    .form-proposal-cancel:hover,
+    .form-proposal-close:hover,
+    .form-proposal-undo:hover {
+      background: var(--aj-control);
+      color: var(--aj-text);
+    }
+
+    .form-proposal-confirm {
+      border-color: var(--aj-primary);
+      background: var(--aj-primary);
+      color: #ffffff;
+    }
+
+    .form-proposal-confirm:disabled,
+    .form-proposal-input:disabled,
+    .form-proposal-remove:disabled,
+    .form-proposal-consent-input:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .form-proposal-consent {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      color: var(--aj-text);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+    .form-proposal-consent[hidden] {
+      display: none;
+    }
+
+    .form-proposal-actions,
+    .form-proposal-result-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .form-proposal-results {
+      display: grid;
+      gap: 5px;
+    }
+
+    .form-proposal-result-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border: 1px solid var(--aj-border);
+      border-radius: 8px;
+      background: var(--aj-control);
+      padding: 6px 8px;
+      font-size: 10px;
+    }
+
+    .form-proposal-result-label {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--aj-text);
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .form-proposal-result-outcome {
+      flex: 0 0 auto;
+      color: var(--aj-muted);
+    }
+
+    .form-proposal-field-error {
+      color: #b91c1c;
+    }
+
+    .form-proposal-status {
+      color: var(--aj-muted);
+    }
+
     .assistant-panel,
     .launcher {
       grid-area: 1 / 1;
@@ -253,6 +510,10 @@ export function createWidgetStyles(config: ResolvedWidgetConfig): string {
       .microphone-button {
         width: 38px;
         height: 38px;
+      }
+
+      .form-proposal-slot {
+        width: min(340px, calc(100vw - 32px));
       }
     }
 

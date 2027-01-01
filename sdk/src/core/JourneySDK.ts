@@ -1,11 +1,29 @@
 import { CleanupManager } from './CleanupManager';
+import { ActionExecutor } from '../actions/ActionExecutor';
 import { ScreenContextExtractor } from '../context/ScreenContextExtractor';
 import { ScreenObserver } from '../context/ScreenObserver';
+import { FormFillEngine } from '../privacy/FormFillEngine';
+import { FormManager } from '../forms/FormManager';
 import { HighlightingEngine } from '../ui/HighlightingEngine';
 import { AssistantWidget } from '../ui/AssistantWidget';
+import type { ActionRequest, ActionResult } from '../types/actions';
 import type { ResolvedAIJourneyConfig } from '../types/config';
+import type {
+  FormExecutionResult,
+  FormProposalConfirmRequest,
+  FormProposalRequest,
+  FormProposalResult,
+  FormUndoRequest,
+  FormUndoResult,
+} from '../types/forms';
 import type { HighlightOptions, HighlightResult } from '../types/highlight';
 import type { LifecycleState } from '../types/lifecycle';
+import type {
+  FieldFillConfirmRequest,
+  FieldFillPreviewRequest,
+  FieldFillPreviewResult,
+  FieldFillResult,
+} from '../types/privacy';
 import type {
   ScreenChangedListener,
   ScreenContext,
@@ -24,6 +42,9 @@ export class JourneySDK {
   readonly #microphoneMuteListeners = new Set<MicrophoneMuteListener>();
   #screenObserver: ScreenObserver | undefined;
   #highlighter: HighlightingEngine | undefined;
+  #actionExecutor: ActionExecutor | undefined;
+  #formFillEngine: FormFillEngine | undefined;
+  #formManager: FormManager | undefined;
   readonly #lifecycleStateListeners = new Set<
     (state: LifecycleState) => void
   >();
@@ -53,6 +74,19 @@ export class JourneySDK {
       );
       this.#highlighter = highlighter;
       this.#cleanups.add(() => highlighter.dispose());
+      const actionExecutor = new ActionExecutor(
+        document,
+        extractor,
+        highlighter,
+        () => screenObserver.refreshContext(),
+      );
+      this.#actionExecutor = actionExecutor;
+      this.#cleanups.add(() => actionExecutor.dispose());
+      const formFillEngine = new FormFillEngine(extractor, () =>
+        screenObserver.refreshContext(),
+      );
+      this.#formFillEngine = formFillEngine;
+      this.#cleanups.add(() => formFillEngine.dispose());
       const widget = new AssistantWidget(document, config.widget, {
         onOpen: () => this.open(),
         onClose: () => this.close(),
@@ -61,6 +95,15 @@ export class JourneySDK {
 
       this.#widget = widget;
       this.#cleanups.add(() => widget.destroy());
+      const formManager = new FormManager(
+        document,
+        extractor,
+        actionExecutor,
+        () => screenObserver.refreshContext(),
+        widget.getFormProposalMount(),
+      );
+      this.#formManager = formManager;
+      this.#cleanups.add(() => formManager.dispose());
     }
 
     this.#log('SDK initialized');
@@ -124,6 +167,93 @@ export class JourneySDK {
     this.#highlighter?.clearHighlight();
   }
 
+  executeAction(request: ActionRequest): Promise<ActionResult> {
+    this.#assertNotDestroyed('execute an action on');
+    if (!this.#actionExecutor) {
+      return Promise.resolve({
+        actionId: '',
+        operation: 'unknown',
+        targetId: undefined,
+        status: 'rejected',
+        code: 'UNAVAILABLE',
+      });
+    }
+
+    return this.#actionExecutor.execute(request);
+  }
+
+  previewFieldFill(request: FieldFillPreviewRequest): FieldFillPreviewResult {
+    this.#assertNotDestroyed('preview a field fill on');
+    return (
+      this.#formFillEngine?.preview(request) ?? {
+        previewId: '',
+        targetId: undefined,
+        classification: undefined,
+        requiresConsent: false,
+        status: 'rejected',
+        code: 'UNAVAILABLE',
+      }
+    );
+  }
+
+  confirmFieldFill(request: FieldFillConfirmRequest): FieldFillResult {
+    this.#assertNotDestroyed('confirm a field fill on');
+    return (
+      this.#formFillEngine?.confirm(request) ?? {
+        previewId: request.previewId,
+        targetId: undefined,
+        classification: undefined,
+        status: 'rejected',
+        code: 'UNAVAILABLE',
+      }
+    );
+  }
+
+  proposeFormChanges(request: FormProposalRequest): FormProposalResult {
+    this.#assertNotDestroyed('propose form changes on');
+    return (
+      this.#formManager?.propose(request) ?? {
+        proposalId: request.proposalId,
+        status: 'rejected',
+        code: 'UNAVAILABLE',
+        fields: [],
+      }
+    );
+  }
+
+  confirmFormProposal(
+    request: FormProposalConfirmRequest,
+  ): Promise<FormExecutionResult> {
+    this.#assertNotDestroyed('confirm a form proposal on');
+    return (
+      this.#formManager?.confirmProposal(request) ??
+      Promise.resolve({
+        proposalId: request.proposalId,
+        status: 'failed',
+        code: 'UNAVAILABLE',
+        fields: [],
+        undoAvailable: false,
+      })
+    );
+  }
+
+  cancelFormProposal(proposalId?: string): void {
+    this.#formManager?.cancelProposal(proposalId);
+  }
+
+  undoFormProposal(request: FormUndoRequest): Promise<FormUndoResult> {
+    this.#assertNotDestroyed('undo form changes on');
+    return (
+      this.#formManager?.undoProposal(request) ??
+      Promise.resolve({
+        proposalId: request.proposalId,
+        status: 'failed',
+        code: 'UNAVAILABLE',
+        fields: [],
+      })
+    );
+  }
+
   open(): void {
     this.#assertNotDestroyed('open');
 
@@ -154,6 +284,9 @@ export class JourneySDK {
       return;
     }
 
+    this.#formManager?.cancelActive();
+    this.#actionExecutor?.cancelPending();
+    this.#formFillEngine?.cancelPending();
     this.clearHighlight();
     this.setInteractionState('idle');
   }

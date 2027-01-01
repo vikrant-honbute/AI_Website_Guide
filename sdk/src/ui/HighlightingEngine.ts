@@ -161,6 +161,10 @@ export class HighlightingEngine {
     return { success: true, elementId };
   }
 
+  hasActiveHighlight(): boolean {
+    return this.#active !== undefined && this.#host !== undefined;
+  }
+
   clearHighlight(): void {
     if (this.#animationFrameId !== undefined && this.#view) {
       this.#view.cancelAnimationFrame(this.#animationFrameId);

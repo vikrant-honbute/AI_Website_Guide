@@ -1,10 +1,18 @@
+import type { FieldClassification } from '../types/privacy';
 import type {
   PermittedScreenAction,
   ResolvedScreenContextLimits,
+  ScreenClickEffect,
   ScreenContext,
   ScreenContextElement,
   ScreenElementVisibility,
 } from '../types/screenContext';
+import {
+  classifyFieldMetadata,
+  isFormFieldElement,
+  readHostFieldClassification,
+  type FieldMetadata,
+} from '../privacy/FieldClassifier';
 import { ElementRegistry } from './ElementRegistry';
 
 const CANDIDATE_SELECTOR = [
@@ -42,27 +50,17 @@ const PRIVATE_SELECTOR = [
   '[data-ai-journey-sensitive]',
   '[data-ai-journey-exclude]',
 ].join(',');
-const SENSITIVE_FIELD_PATTERN =
-  /(?:password|passcode|one[\s_-]*time|otp|pin|cvv|cvc|security[\s_-]*code|pan|aadhaar|aadhar|ssn|social[\s_-]*security|account|card[\s_-]*number|iban|email|e[\s_-]*mail|phone|mobile|address|date[\s_-]*of[\s_-]*birth|\bdob\b|income|salary|balance|amount|tax[\s_-]*id|kyc|passport|personal[\s_-]*name|full[\s_-]*name|\bname\b|credential|secret|token|ifsc|routing)/i;
-const SENSITIVE_INPUT_TYPES = new Set([
-  'hidden',
-  'password',
-  'email',
-  'tel',
-  'url',
-  'number',
-  'date',
-  'datetime-local',
-  'month',
-  'week',
-  'time',
-  'file',
-]);
 const PERMITTED_ACTIONS = new Set<PermittedScreenAction>([
   'activate',
   'focus',
   'select',
   'toggle',
+  'fill',
+]);
+const CLICK_EFFECTS = new Set<ScreenClickEffect>([
+  'read-only',
+  'accordion',
+  'navigation',
 ]);
 interface ReadTextResult {
   text?: string;
@@ -86,7 +84,7 @@ export class ScreenContextExtractor {
     this.#registry = new ElementRegistry(
       document,
       (element) =>
-        this.#isApproved(element) && !this.#isSensitiveField(element),
+        this.#isApproved(element) && !this.#isRestrictedField(element),
     );
   }
 
@@ -96,7 +94,7 @@ export class ScreenContextExtractor {
     const approvedElements: Element[] = [];
 
     for (const element of this.#document.querySelectorAll(CANDIDATE_SELECTOR)) {
-      if (!this.#isApproved(element) || this.#isSensitiveField(element)) {
+      if (!this.#isApproved(element) || this.#isRestrictedField(element)) {
         continue;
       }
 
@@ -140,7 +138,7 @@ export class ScreenContextExtractor {
     if (
       !element.matches(CANDIDATE_SELECTOR) ||
       !this.#isApproved(element) ||
-      this.#isSensitiveField(element)
+      this.#isRestrictedField(element)
     ) {
       this.#registry.unregister(id);
       return undefined;
@@ -271,6 +269,14 @@ export class ScreenContextExtractor {
       context.expanded = expanded === 'true';
     }
 
+    const clickEffect = element.getAttribute('data-ai-journey-click-effect');
+    if (
+      clickEffect !== null &&
+      CLICK_EFFECTS.has(clickEffect as ScreenClickEffect)
+    ) {
+      context.clickEffect = clickEffect as ScreenClickEffect;
+    }
+
     const text: ReadTextResult = this.#shouldReadElementText(element)
       ? this.#readApprovedText(element)
       : { truncated: false };
@@ -299,6 +305,14 @@ export class ScreenContextExtractor {
       context.disabledOptions = options.disabledLabels;
     }
 
+    const fieldClassification = this.#getFieldClassification(element);
+    if (
+      fieldClassification === 'PUBLIC' ||
+      fieldClassification === 'CONSENT_REQUIRED'
+    ) {
+      context.fieldClassification = fieldClassification;
+    }
+
     return context;
   }
 
@@ -317,7 +331,7 @@ export class ScreenContextExtractor {
           (label): label is HTMLElement =>
             label !== null &&
             this.#isApproved(label) &&
-            !this.#isSensitiveField(label),
+            !this.#isRestrictedField(label),
         )
         .map((label) => this.#readApprovedText(label).text)
         .filter((text): text is string => text !== undefined);
@@ -372,7 +386,7 @@ export class ScreenContextExtractor {
     const disabledLabels: string[] = [];
 
     for (const option of optionElements) {
-      if (!this.#isApproved(option) || this.#isSensitiveField(option)) {
+      if (!this.#isApproved(option) || this.#isRestrictedField(option)) {
         continue;
       }
 
@@ -558,45 +572,49 @@ export class ScreenContextExtractor {
       );
   }
 
-  #isSensitiveField(element: Element): boolean {
+  #isRestrictedField(element: Element): boolean {
+    return this.#getFieldClassification(element) === 'RESTRICTED';
+  }
+
+  #getFieldClassification(element: Element): FieldClassification | undefined {
+    if (!isFormFieldElement(element)) {
+      return undefined;
+    }
     if (element.hasAttribute('data-ai-journey-sensitive')) {
-      return true;
+      return 'RESTRICTED';
     }
 
-    const isFormControl =
-      ['input', 'select', 'textarea'].includes(element.localName) ||
-      ['textbox', 'combobox', 'listbox', 'checkbox', 'radio'].includes(
-        element.getAttribute('role') ?? '',
-      );
-    if (!isFormControl) {
-      return false;
-    }
+    return classifyFieldMetadata(
+      this.#toFieldMetadata(element),
+      readHostFieldClassification(element),
+    );
+  }
 
+  #toFieldMetadata(element: Element): FieldMetadata {
     const type =
       element.localName === 'input'
         ? (element as HTMLInputElement).type.toLowerCase()
         : '';
-    if (SENSITIVE_INPUT_TYPES.has(type)) {
-      return true;
-    }
-
-    const associatedLabels = this.#getAssociatedLabels(element)
+    const labels = this.#getAssociatedLabels(element)
       .filter((label) => this.#isApproved(label))
       .map((label) => this.#readApprovedText(label, false).text ?? '');
-    const metadata = [
-      element.getAttribute('name'),
-      element.getAttribute('id'),
-      element.getAttribute('autocomplete'),
-      element.getAttribute('aria-label'),
-      element.getAttribute('data-ai-journey-label'),
-      element.getAttribute('placeholder'),
-      ...associatedLabels,
-    ]
-      .filter((value): value is string => value !== null)
-      .map((value) => value.replace(/([a-z])([A-Z])/g, '$1 $2'))
-      .join(' ');
-
-    return SENSITIVE_FIELD_PATTERN.test(metadata);
+    const name = element.getAttribute('name');
+    const id = element.getAttribute('id');
+    const autocomplete = element.getAttribute('autocomplete');
+    const ariaLabel = element.getAttribute('aria-label');
+    const hostLabel = element.getAttribute('data-ai-journey-label');
+    const placeholder = element.getAttribute('placeholder');
+    return {
+      type,
+      role: this.#getRole(element),
+      labels,
+      ...(name === null ? {} : { name }),
+      ...(id === null ? {} : { id }),
+      ...(autocomplete === null ? {} : { autocomplete }),
+      ...(ariaLabel === null ? {} : { ariaLabel }),
+      ...(hostLabel === null ? {} : { hostLabel }),
+      ...(placeholder === null ? {} : { placeholder }),
+    };
   }
 
   #isHeading(element: Element): boolean {
@@ -607,10 +625,24 @@ export class ScreenContextExtractor {
   }
 
   #shouldReadElementText(element: Element): boolean {
-    return (
-      !['input', 'select', 'textarea', 'form', 'dialog'].includes(
+    if (
+      ['input', 'select', 'textarea', 'form', 'dialog'].includes(
         element.localName,
-      ) && element.getAttribute('role') !== 'listbox'
+      )
+    ) {
+      return false;
+    }
+
+    const role = element.getAttribute('role')?.trim().toLowerCase();
+    return (
+      role !== 'listbox' &&
+      role !== 'combobox' &&
+      role !== 'textbox' &&
+      role !== 'checkbox' &&
+      role !== 'radio' &&
+      role !== 'slider' &&
+      role !== 'switch' &&
+      role !== 'spinbutton'
     );
   }
 
@@ -685,7 +717,7 @@ export class ScreenContextExtractor {
       return true;
     }
 
-    if (parent !== root && this.#isSensitiveField(parent)) {
+    if (parent !== root && isFormFieldElement(parent)) {
       return true;
     }
 

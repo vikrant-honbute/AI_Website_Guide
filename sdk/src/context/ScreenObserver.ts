@@ -22,7 +22,9 @@ const OBSERVED_ATTRIBUTES = [
   'class',
   'content',
   'data-ai-journey-actions',
+  'data-ai-journey-click-effect',
   'data-ai-journey-exclude',
+  'data-ai-journey-field-classification',
   'data-ai-journey-label',
   'data-ai-journey-private',
   'data-ai-journey-scope',
@@ -51,6 +53,8 @@ const PRIVACY_ATTRIBUTES = new Set([
 const CLASSIFICATION_ATTRIBUTES = new Set([
   'aria-label',
   'autocomplete',
+  'data-ai-journey-click-effect',
+  'data-ai-journey-field-classification',
   'data-ai-journey-label',
   'id',
   'name',

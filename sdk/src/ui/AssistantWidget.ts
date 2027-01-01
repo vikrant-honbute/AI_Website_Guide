@@ -58,6 +58,7 @@ export class AssistantWidget {
     this.#root = this.#host.attachShadow({ mode: 'open' });
     this.#root.innerHTML = `
       <style>${createWidgetStyles(config)}</style>
+      <div class="form-proposal-slot"></div>
       <div class="widget-shell">
         <button
           class="launcher"
@@ -124,6 +125,11 @@ export class AssistantWidget {
 
   get isMicrophoneMuted(): boolean {
     return this.#microphone.isMuted;
+  }
+
+  getFormProposalMount(): HTMLElement {
+    this.#assertAlive();
+    return this.#requireElement<HTMLElement>('.form-proposal-slot');
   }
 
   open(): void {

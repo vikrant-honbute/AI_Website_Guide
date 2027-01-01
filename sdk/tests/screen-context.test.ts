@@ -91,21 +91,21 @@ describe('screen context extraction', () => {
         <form aria-label="Product comparison">
         <a href="#compare">Product information</a>
           <label for="product-type">Product type</label>
-          <select id="product-type" name="product-type" required>
+          <select id="product-type" name="product-type" data-ai-journey-field-classification="PUBLIC" required>
             <option value="INTERNAL_LOAN_CODE">Loan</option>
             <option value="INTERNAL_ACCOUNT_CODE">Account</option>
           </select>
           <button data-ai-journey-actions="activate unknown">Compare options</button>
           <span id="compare-help">Read the available choices</span>
           <button aria-labelledby="compare-help"></button>
-          <input id="filter" name="product-filter" value="FORM_VALUE_MARKER">
+          <input id="filter" name="product-filter" data-ai-journey-field-classification="PUBLIC" value="FORM_VALUE_MARKER">
           <label for="filter">Product filter</label>
-          <input id="alerts" name="alerts" type="checkbox">
+          <input id="alerts" name="alerts" type="checkbox" data-ai-journey-field-classification="PUBLIC">
           <label for="alerts">Optional alerts</label>
-          <input id="monthly" name="repayment-choice" type="radio">
+          <input id="monthly" name="repayment-choice" type="radio" data-ai-journey-field-classification="PUBLIC">
           <label for="monthly">Monthly repayment</label>
-          <textarea name="product-note" placeholder="Optional note" readonly></textarea>
-          <div role="combobox" aria-label="Journey type" aria-controls="journey-list"></div>
+          <textarea name="product-note" placeholder="Optional note" data-ai-journey-field-classification="PUBLIC" readonly></textarea>
+          <div role="combobox" aria-label="Journey type" aria-controls="journey-list" data-ai-journey-field-classification="PUBLIC"></div>
           <ul id="journey-list" role="listbox">
             <li role="option">Guided journey</li>
             <li role="option">Self service</li>
@@ -287,7 +287,7 @@ describe('screen context extraction', () => {
     document.body.innerHTML = `
       <main data-ai-journey-scope="public">
         <h1>Long heading text</h1>
-        <select aria-label="Product type">
+        <select aria-label="Product type" data-ai-journey-field-classification="PUBLIC">
           <option>Loan</option>
           <option>Account</option>
         </select>
